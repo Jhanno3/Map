@@ -17,7 +17,7 @@ class ProviderCache:
         self._ttl = ttl_seconds
 
     def _key(self, key: str) -> str:
-        return f"{self._prefix}:{hashlib.sha1(key.encode()).hexdigest()}"
+        return f"{self._prefix}:{hashlib.sha256(key.encode()).hexdigest()}"
 
     def get(self, key: str) -> Any | None:
         return cache.get(self._key(key))
