@@ -1,8 +1,10 @@
 name: CI
 
+# Feature branches are checked by their pull request (one run per push, on the merge result).
+# main and dev are checked again after each merge.
 on:
   push:
-    branches: [main, dev, 'feature/**']
+    branches: [main, dev]
   pull_request:
     branches: [main, dev]
 
@@ -76,6 +78,9 @@ jobs:
   sonarcloud:
     name: SonarCloud (quality gate)
     needs: [backend, frontend]
+    # SonarCloud's free plan analyses only the main branch and pull requests;
+    # a push to dev is a non-main branch and its quality gate cannot be read.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -100,5 +105,13 @@ jobs:
       - name: Make frontend coverage paths repo-relative
         if: env.SONAR_TOKEN != ''
         run: sed -i 's#^SF:src#SF:frontend/src#' frontend/coverage/lcov.info
-      - uses: SonarSource/sonarqube-scan-action@v5
+      - name: Cache SonarQube packages
         if: env.SONAR_TOKEN != ''
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar
+          restore-keys: ${{ runner.os }}-sonar
+      - name: SonarQube Scan
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
