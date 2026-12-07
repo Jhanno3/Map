@@ -1,5 +1,9 @@
 import { knotsFromProfile, metersAtTime } from '@/lib/progress';
 
+// Shared with the backend (backend/trips/tests/domain/test_progress.py) so the two copies of the
+// progress math cannot drift apart (research.md R5). Fixture times are seconds; knots use ms.
+import cases from '../../../backend/trips/tests/fixtures/progress_cases.json';
+
 describe('metersAtTime', () => {
   const knots = [
     { t: 0, m: 0 },
@@ -30,5 +34,13 @@ describe('knotsFromProfile', () => {
       { t: 1000, m: 0 },
       { t: 3000, m: 50 },
     ]);
+  });
+});
+
+describe('metersAtTime against the shared backend fixture', () => {
+  const knots = cases.knots.map(([s, m]) => ({ t: s! * 1000, m: m! }));
+
+  it.each(cases.meters_at_time)('at %s s the truck is at %s m', (seconds, meters) => {
+    expect(metersAtTime(knots, seconds * 1000)).toBeCloseTo(meters, 6);
   });
 });

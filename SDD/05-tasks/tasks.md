@@ -27,7 +27,7 @@
 - [x] T008 [P] Frontend dependencies: `@tanstack/react-query`, `zustand`, `react-map-gl`, `maplibre-gl`, `@deck.gl/react`, `@deck.gl/layers`, `@mapbox/polyline`; `frontend/.env.example` with `VITE_API_BASE_URL`
 - [x] T009 [P] Add a CI workflow `.github/workflows/ci.yml` that runs on push and pull request: backend (ruff, mypy, lint-imports, `pytest --cov --cov-report=xml`) and frontend (lint, typecheck, `vitest run --coverage` with the lcov reporter)
 - [x] T009a `sonar-project.properties` at the root (organization/project keys, sources, tests, exclusions, coverage report paths: see research.md R13) + a `sonarcloud` job in `ci.yml` that runs after both test jobs, downloads their coverage artifacts and runs `SonarSource/sonarqube-scan-action` with `sonar.qualitygate.wait=true`
-- [ ] T009b **(manual, user)** Create the SonarCloud organization + project from the GitHub repo, turn **Automatic Analysis off**, add the `SONAR_TOKEN` secret to GitHub, and set the "Sonar way" quality gate
+- [x] T009b **(manual, user)** Create the SonarCloud organization + project from the GitHub repo, turn **Automatic Analysis off**, add the `SONAR_TOKEN` secret to GitHub, and set the "Sonar way" quality gate
 
 **Checkpoint**: `pytest`, `lint-imports`, `npm run test` and `npm run lint` all run green on empty projects, and the first SonarCloud analysis appears with a passing quality gate.
 
@@ -37,29 +37,29 @@
 
 All of this is pure Python with no Django imports. Every module is test-first.
 
-- [ ] T010 `be/domain/models.py`: enums and dataclasses from data-model.md §1 (`RiskLevel`, `RiskFactor`, `GeoPoint`, `WeatherSample`, `RiskAssessment`, `Checkpoint`, `RouteSummary`, `RouteOption`, `Recommendation`, `Trip`, …) and `be/domain/errors.py`
-- [ ] T011 🧪 [P] `be/tests/domain/test_geo.py`: haversine (known city pairs ±0.5 %), perpendicular offset, overlap ratio, Douglas-Peucker keeps the endpoints
-- [ ] T012 [P] `be/domain/geo.py`: make T011 pass
-- [ ] T013 🧪 `be/tests/domain/test_thresholds.py`: a parametrized table of **every edge** for wind/rain/snow from FR-011, at the edge, edge−ε and edge+ε (for example wind 24.99→1, 25→2, 34.99→2, 35→3, 54.99→4, 55→5; rain 0.0999→1, 0.10→2, 0.25→3, 0.50→4, 1.00→4, 1.0001→5; snow 0.5→2, 2.0→4, 3.0→4, 3.0001→5)
-- [ ] T014 `be/domain/risk/thresholds.py`: the single declarative `THRESHOLDS` table with inclusive/exclusive flags, plus `level_for(factor, value)`. Makes T013 pass
-- [ ] T015 🧪 `be/tests/domain/test_classifier.py`:
+- [x] T010 `be/domain/models.py`: enums and dataclasses from data-model.md §1 (`RiskLevel`, `RiskFactor`, `GeoPoint`, `WeatherSample`, `RiskAssessment`, `Checkpoint`, `RouteSummary`, `RouteOption`, `Recommendation`, `Trip`, …) and `be/domain/errors.py`
+- [x] T011 🧪 [P] `be/tests/domain/test_geo.py`: haversine (known city pairs ±0.5 %), perpendicular offset, overlap ratio, Douglas-Peucker keeps the endpoints
+- [x] T012 [P] `be/domain/geo.py`: make T011 pass
+- [x] T013 🧪 `be/tests/domain/test_thresholds.py`: a parametrized table of **every edge** for wind/rain/snow from FR-011, at the edge, edge−ε and edge+ε (for example wind 24.99→1, 25→2, 34.99→2, 35→3, 54.99→4, 55→5; rain 0.0999→1, 0.10→2, 0.25→3, 0.50→4, 1.00→4, 1.0001→5; snow 0.5→2, 2.0→4, 3.0→4, 3.0001→5)
+- [x] T014 `be/domain/risk/thresholds.py`: the single declarative `THRESHOLDS` table with inclusive/exclusive flags, plus `level_for(factor, value)`. Makes T013 pass
+- [x] T015 🧪 `be/tests/domain/test_classifier.py`:
   - load rules: wind 45–54.99 with 30,000 lb → Severe and with 30,001 lb → No Travel; wind 35–44.99 with 40,000 lb → High and with 40,001 lb → Severe; wind ≥ 55 → No Travel at any load
   - load rules never lower the level
   - the worst factor wins, and ties report every factor
   - sustained wind is used, and gusts are ignored (FR-014)
-- [ ] T016 `be/domain/risk/classifier.py`: `classify(weather, load_lb) -> RiskAssessment` with `factors` and a human `reason` builder. Makes T015 pass
-- [ ] T017 🧪 [P] `be/tests/domain/test_progress.py` + the shared fixture `be/tests/fixtures/progress_cases.json`: meters_at_time / time_at_meters / point_at_meters, build_schedule with a start offset and with pauses (flat parts), and clamping before the start / after arrival
-- [ ] T018 [P] `be/domain/progress.py`: make T017 pass
-- [ ] T019 🧪 [P] `be/tests/domain/test_sampling.py`: `choose_interval` (299.9→10, 300→25, 1000→25, 1000.1→50); checkpoints at 0, every N, and the destination; a route shorter than N gives only origin + destination; ETAs come from the schedule
-- [ ] T020 [P] `be/domain/sampling.py`: make T019 pass
-- [ ] T021 🧪 [P] `be/tests/domain/test_scoring.py`: worse-of-two-ends miles (FR-015), Severe/High/No Travel/unknown miles, distance-weighted average risk that excludes unknown miles, eligible = no No Travel miles
-- [ ] T022 [P] `be/domain/scoring.py`: make T021 pass
-- [ ] T023 🧪 [P] `be/tests/domain/test_ranking.py`:
+- [x] T016 `be/domain/risk/classifier.py`: `classify(weather, load_lb) -> RiskAssessment` with `factors` and a human `reason` builder. Makes T015 pass
+- [x] T017 🧪 [P] `be/tests/domain/test_progress.py` + the shared fixture `be/tests/fixtures/progress_cases.json`: meters_at_time / time_at_meters / point_at_meters, build_schedule with a start offset and with pauses (flat parts), and clamping before the start / after arrival
+- [x] T018 [P] `be/domain/progress.py`: make T017 pass
+- [x] T019 🧪 [P] `be/tests/domain/test_sampling.py`: `choose_interval` (299.9→10, 300→25, 1000→25, 1000.1→50); checkpoints at 0, every N, and the destination; a route shorter than N gives only origin + destination; ETAs come from the schedule
+- [x] T020 [P] `be/domain/sampling.py`: make T019 pass
+- [x] T021 🧪 [P] `be/tests/domain/test_scoring.py`: worse-of-two-ends miles (FR-015), Severe/High/No Travel/unknown miles, distance-weighted average risk that excludes unknown miles, eligible = no No Travel miles
+- [x] T022 [P] `be/domain/scoring.py`: make T021 pass
+- [x] T023 🧪 [P] `be/tests/domain/test_ranking.py`:
   - No Travel routes are never chosen; all blocked → `route_id=None` + advice
   - every tie level: Severe miles → High miles → average risk → travel time
   - the correct `DecidingCriterion` (including `only_eligible`) and its explanation text
-- [ ] T024 [P] `be/domain/ranking.py`: make T023 pass
-- [ ] T025 Expose `GET /api/v1/risk-rules` early (controller + serializer generated from `THRESHOLDS`), because the UI legend depends on it. 🧪 test in `be/tests/controllers/test_risk_rules.py`
+- [x] T024 [P] `be/domain/ranking.py`: make T023 pass
+- [x] T025 Expose `GET /api/v1/risk-rules` early (controller + serializer generated from `THRESHOLDS`), because the UI legend depends on it. 🧪 test in `be/tests/controllers/test_risk_rules.py`
 
 **Checkpoint**: the entire risk, sampling, progress, scoring and ranking logic is green. The brief's 40 % logic is proven without any API or UI.
 
