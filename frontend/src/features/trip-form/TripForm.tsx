@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { USE_MOCK_API } from '@/api/client';
 import type { LocationDTO, PlanTripRequest } from '@/api/types';
-import { formatPounds, toDateTimeLocal } from '@/lib/format';
+import { toDateTimeLocal } from '@/lib/format';
 
 import { LocationInput } from './LocationInput';
 import {
@@ -86,23 +86,31 @@ export function TripForm({ onSubmit, submitting }: TripFormProps) {
         />
         {errors.departure && <span className="text-[11px] text-[#F08A8A]">{errors.departure}</span>}
       </label>
-      <label className="flex w-full flex-col gap-1.5 text-xs text-soft sm:w-56">
-        <span className="flex justify-between">
-          Load weight{' '}
-          <b className="font-mono font-medium text-text">{formatPounds(values.loadLb)}</b>
+      <label className="flex w-full flex-col gap-1.5 text-xs text-soft sm:w-auto">
+        Load weight
+        <span className="relative">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MAX_LOAD_LB}
+            step={100}
+            value={Number.isNaN(values.loadLb) ? '' : values.loadLb}
+            aria-label="Load weight in pounds"
+            aria-invalid={Boolean(errors.loadLb)}
+            onChange={(e) => set('loadLb', e.target.valueAsNumber)}
+            className="h-10 w-full rounded-lg border border-line-2 bg-input pr-9 pl-3 font-mono text-sm text-text [appearance:textfield] sm:w-32 aria-invalid:border-[#D93A3A] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          />
+          <span
+            className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted"
+            aria-hidden="true"
+          >
+            lb
+          </span>
         </span>
-        <input
-          type="range"
-          min={1000}
-          max={MAX_LOAD_LB}
-          step={500}
-          value={values.loadLb}
-          aria-label="Load weight in pounds"
-          aria-invalid={Boolean(errors.loadLb)}
-          onChange={(e) => set('loadLb', Number(e.target.value))}
-          className="h-10"
-        />
-        {errors.loadLb && <span className="text-[11px] text-[#F08A8A]">{errors.loadLb}</span>}
+        {errors.loadLb && (
+          <span className="max-w-44 text-[11px] text-[#F08A8A]">{errors.loadLb}</span>
+        )}
       </label>
       <div className="flex items-end gap-3 self-end">
         {USE_MOCK_API && (

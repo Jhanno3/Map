@@ -1,0 +1,125 @@
+{
+ "routes": [
+  {
+   "weight_name": "auto",
+   "weight": 46390.5,
+   "duration": 46390.5,
+   "distance": 1252540.3,
+   "legs": [
+    {
+     "via_waypoints": [],
+     "annotation": {
+      "distance": [
+       43729.6,
+       43695.1,
+       43660.2,
+       43625.4,
+       43590.7,
+       43555.7,
+       43520.8,
+       43485.6,
+       43450.5,
+       43415.5,
+       43380.1,
+       51688.5,
+       51580.7,
+       51472.0
+      ],
+      "duration": [
+       1619.6,
+       1618.3,
+       1617.0,
+       1615.8,
+       1614.5,
+       1613.2,
+       1611.9,
+       1610.6,
+       1609.3,
+       1608.0,
+       1606.7,
+       1914.4,
+       1910.4,
+       1906.4
+      ]
+     },
+     "weight": 23476.1,
+     "duration": 23476.1,
+     "steps": [],
+     "distance": 633850.4,
+     "summary": "US 84, I 27"
+    },
+    {
+     "via_waypoints": [],
+     "annotation": {
+      "distance": [
+       42845.4,
+       42819.2,
+       42792.9,
+       42766.4,
+       42739.9,
+       42713.2,
+       42686.4,
+       50326.2,
+       50323.3,
+       50320.2,
+       42101.9,
+       42093.4,
+       42085.0,
+       42076.5
+      ],
+      "duration": [
+       1586.9,
+       1585.9,
+       1584.9,
+       1583.9,
+       1583.0,
+       1582.0,
+       1581.0,
+       1863.9,
+       1863.8,
+       1863.7,
+       1559.3,
+       1559.0,
+       1558.7,
+       1558.4
+      ]
+     },
+     "weight": 22914.4,
+     "duration": 22914.4,
+     "steps": [],
+     "distance": 618689.9,
+     "summary": "I 25"
+    }
+   ],
+   "geometry": "w~oo}@ns_swDggmCvba[igmCxba[ggmCvba[ggmCvba[igmCxba[ggmCvba[igmCxba[ggmCvba[ggmCvba[igmCxba[ggmCvba[ajyO~{mZcjyO~{mZajyO~{mZ}cxT|gwI}cxT~gwI}cxT|gwI{cxT~gwI}cxT|gwI}cxT~gwI}cxT|gwIypnZttmB{pnZrtmBypnZttmB__tUfcyD__tUfcyD__tUfcyD__tUfcyD"
+  }
+ ],
+ "waypoints": [
+  {
+   "distance": 3.2,
+   "name": "",
+   "location": [
+    -96.797,
+    32.7767
+   ]
+  },
+  {
+   "distance": 3.2,
+   "name": "",
+   "location": [
+    -103.2052,
+    34.4048
+   ]
+  },
+  {
+   "distance": 3.2,
+   "name": "",
+   "location": [
+    -104.9903,
+    39.7392
+   ]
+  }
+ ],
+ "code": "Ok",
+ "uuid": "fixture-via"
+}

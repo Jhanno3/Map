@@ -63,6 +63,16 @@ class ClockMode(Enum):
     SIMULATED = "simulated"
 
 
+class UpdateReason(Enum):
+    """Why a weather update was made (contracts/api.md `weather_updates[].reason`)."""
+
+    PLAN = "plan"
+    START = "start"
+    RESUME = "resume"
+    HOURLY = "hourly"
+    CHECK = "check"
+
+
 class DecidingCriterion(Enum):
     ONLY_ELIGIBLE = "only_eligible"
     SEVERE_MILES = "severe_miles"
@@ -92,6 +102,14 @@ class WeatherSample:
     rain_in_hr: float
     snow_in_hr: float
     valid_hour: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class ForecastSeries:
+    """Hourly forecast for one point, oldest hour first."""
+
+    point: GeoPoint
+    samples: tuple[WeatherSample, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +191,7 @@ class Checkpoint:
     eta: datetime
     weather: WeatherSample | None = None  # None = no forecast yet
     risk: RiskAssessment | None = None
+    weather_update_id: str | None = None  # the update that produced `weather`
 
 
 @dataclass(frozen=True, slots=True)
@@ -201,6 +220,15 @@ class RouteSummary:
 
 
 @dataclass(frozen=True, slots=True)
+class RouteCandidate:
+    """A route as the routing provider returns it, before any weather is attached."""
+
+    geometry: str  # polyline6
+    profile: ProgressProfile
+    via: str = ""  # main roads, for example "I-80, I-76"
+
+
+@dataclass(frozen=True, slots=True)
 class RouteOption:
     id: str
     label: str
@@ -210,6 +238,7 @@ class RouteOption:
     checkpoints: tuple[Checkpoint, ...]
     segments: tuple[Segment, ...]
     summary: RouteSummary
+    generation: int = 0  # 0 = initial plan; n = alternatives offered at the n-th resume
 
 
 @dataclass(frozen=True, slots=True)
@@ -244,6 +273,7 @@ class WeatherUpdate:
     id: str
     issued_at: datetime
     horizon_end: datetime  # issued_at + 48 h
+    reason: UpdateReason = UpdateReason.PLAN
 
 
 @dataclass(frozen=True, slots=True)
@@ -263,3 +293,17 @@ class Trip:
     anchor: StationaryAnchor | None = None
     weather_updates: tuple[WeatherUpdate, ...] = ()
     alternatives_offered: tuple[RouteOption, ...] = field(default=())
+    progress_meters: float = 0.0
+    route_notice: str | None = None  # why fewer than 3 routes were found, if so
+
+    @property
+    def interval_miles(self) -> int:
+        return self.routes[0].interval_miles if self.routes else 0
+
+    @property
+    def active_route(self) -> RouteOption | None:
+        """The selected route, else the recommended one, else the first."""
+        wanted = self.selected_route_id or self.recommendation.route_id
+        return next(
+            (r for r in self.routes if r.id == wanted), self.routes[0] if self.routes else None
+        )

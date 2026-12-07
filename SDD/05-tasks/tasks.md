@@ -76,39 +76,41 @@ All of this is pure Python with no Django imports. Every module is test-first.
 **Independent test**: plan a trip through the UI. The list shows 3 routes, their summaries, eligibility and the recommendation with its reason.
 
 ### Ports, adapters & persistence
-- [ ] T026 [US1] `be/services/ports.py`: Protocols `RoutingProvider`, `GeocodingProvider`, `WeatherProvider`, `TripRepository`, `Clock`
-- [ ] T027 [P] [US1] `be/adapters/http.py` (shared httpx client, timeouts, one retry on 5xx, mapping to `ProviderError`) and `be/adapters/cache.py`
-- [ ] T028 🧪 [P] [US1] Record fixtures (`be/tests/fixtures/mapbox_directions_*.json`, `mapbox_geocoding_*.json`, `open_meteo_*.json`) and write adapter tests: polyline6 decoding, per-segment annotations → `ProgressProfile`, Open-Meteo multi-location parsing, **unit conversion to mph and in/hr (including snowfall)**, and provider errors → `ProviderError`
-- [ ] T029 [P] [US1] `be/adapters/mapbox_routing.py`: Directions with alternatives + annotations → `RouteOption` candidates
-- [ ] T030 [P] [US1] `be/adapters/mapbox_geocoding.py`: US-only autocomplete, cached
-- [ ] T031 [P] [US1] `be/adapters/open_meteo_weather.py`: batched hourly forecast, the nearest hour to each ETA, `None` beyond the horizon, cached per 0.1° per hour
-- [ ] T032 [US1] `be/entities/*.py` (all six tables from data-model.md §2 with constraints and indexes) + `be/models.py` re-export + the first migration
-- [ ] T033 [US1] `be/mappers/trip_mapper.py` + `be/repositories/trip_repository.py` (`DjangoTripRepository`: save/get with the related routes, checkpoints, updates and pauses in one transaction). 🧪 test in `be/tests/repositories/test_trip_repository.py` (round trip domain → db → domain is equal)
+- [x] T026 [US1] `be/services/ports.py`: Protocols `RoutingProvider`, `GeocodingProvider`, `WeatherProvider`, `TripRepository`, `Clock`
+- [x] T027 [P] [US1] `be/adapters/http.py` (shared httpx client, timeouts, one retry on 5xx, mapping to `ProviderError`) and `be/adapters/cache.py`
+- [x] T028 🧪 [P] [US1] Record fixtures (`be/tests/fixtures/mapbox_directions_*.json`, `mapbox_geocoding_*.json`, `open_meteo_*.json`) and write adapter tests: polyline6 decoding, per-segment annotations → `ProgressProfile`, Open-Meteo multi-location parsing, **unit conversion to mph and in/hr (including snowfall)**, and provider errors → `ProviderError`
+- [x] T029 [P] [US1] `be/adapters/mapbox_routing.py`: Directions with alternatives + annotations → `RouteOption` candidates
+- [x] T030 [P] [US1] `be/adapters/mapbox_geocoding.py`: US-only autocomplete, cached
+- [x] T031 [P] [US1] `be/adapters/open_meteo_weather.py`: batched hourly forecast, the nearest hour to each ETA, `None` beyond the horizon, cached per 0.1° per hour
+- [x] T032 [US1] `be/entities/*.py` (all six tables from data-model.md §2 with constraints and indexes) + `be/models.py` re-export + the first migration
+- [x] T033 [US1] `be/mappers/trip_mapper.py` + `be/repositories/trip_repository.py` (`DjangoTripRepository`: save/get with the related routes, checkpoints, updates and pauses in one transaction). 🧪 test in `be/tests/repositories/test_trip_repository.py` (round trip domain → db → domain is equal)
 
 ### Use case
-- [ ] T034 🧪 [US1] `be/tests/services/test_route_planner.py` with a fake routing provider: 3 routes are returned as-is; with 1 or 2, the via-point fallback is used; overlapping candidates (≥ 80 %) are dropped; fewer than 3 come with a reason
-- [ ] T035 [US1] `be/services/route_planner.py`: make T034 pass (parallel candidate requests)
-- [ ] T036 🧪 [US1] `be/tests/services/test_trip_evaluator.py` with a fake weather provider: weather is requested **at each ETA hour** (never "now"), the beyond-horizon case, the classification → summary → recommendation chain, and the all-blocked advice
-- [ ] T037 [US1] `be/services/trip_evaluator.py`: make T036 pass (parallel per-route weather calls)
-- [ ] T038 🧪 [US1] `be/tests/services/test_plan_trip.py`: the full use case with fakes → the trip is saved with status PLANNED and weather update 0
-- [ ] T039 [US1] `be/services/plan_trip.py` + `be/services/geocode.py`
+- [x] T034 🧪 [US1] `be/tests/services/test_route_planner.py` with a fake routing provider: 3 routes are returned as-is; with 1 or 2, the via-point fallback is used; overlapping candidates (≥ 80 %) are dropped; fewer than 3 come with a reason
+- [x] T035 [US1] `be/services/route_planner.py`: make T034 pass (parallel candidate requests)
+- [x] T036 🧪 [US1] `be/tests/services/test_trip_evaluator.py` with a fake weather provider: weather is requested **at each ETA hour** (never "now"), the beyond-horizon case, the classification → summary → recommendation chain, and the all-blocked advice
+- [x] T037 [US1] `be/services/trip_evaluator.py`: make T036 pass (parallel per-route weather calls)
+- [x] T038 🧪 [US1] `be/tests/services/test_plan_trip.py`: the full use case with fakes → the trip is saved with status PLANNED and weather update 0
+- [x] T039 [US1] `be/services/plan_trip.py` + `be/services/geocode.py`
 
 ### API
-- [ ] T040 [P] [US1] `be/dtos/requests.py` / `responses.py` + `be/mappers/trip_dto_mapper.py` (TripResponse as in contracts/api.md, including checkpoint `reason` and the recommendation `explanation`)
-- [ ] T041 [US1] `be/controllers/serializers.py` (validation: load 1–80,000, departure ≥ now, lat/lon ranges) + `error_handler.py` (the error shape and status table from contracts/api.md)
-- [ ] T042 🧪 [US1] `be/tests/controllers/test_trips_api.py`: `POST /trips` returns 201 with the contract shape; 400 on bad input; 422 location/no route; 502 provider down. `GET /trips/{id}`, `GET /geocode`
-- [ ] T043 [US1] `be/controllers/trip_controller.py`, `geocode_controller.py`, `urls.py`, `be/composition.py` (wire the real adapters + repository)
+- [x] T040 [P] [US1] `be/dtos/requests.py` / `responses.py` + `be/mappers/trip_dto_mapper.py` (TripResponse as in contracts/api.md, including checkpoint `reason` and the recommendation `explanation`)
+- [x] T041 [US1] `be/controllers/serializers.py` (validation: load 1–80,000, departure ≥ now, lat/lon ranges) + `error_handler.py` (the error shape and status table from contracts/api.md)
+- [x] T042 🧪 [US1] `be/tests/controllers/test_trips_api.py`: `POST /trips` returns 201 with the contract shape; 400 on bad input; 422 location/no route; 502 provider down. `GET /trips/{id}`, `GET /geocode`
+- [x] T043 [US1] `be/controllers/trip_controller.py`, `geocode_controller.py`, `urls.py`, `be/composition.py` (wire the real adapters + repository)
 
 ### Frontend
-- [ ] T044 [P] [US1] `fe/api/client.ts` (base URL, `ApiError` from the error shape) + `fe/api/types.ts` (contract DTOs) + `trips.ts`, `geocode.ts`, `riskRules.ts`
-- [ ] T045 [P] [US1] `fe/mappers/tripMapper.ts`: DTO → view model (decoded polylines, formatted miles/times in local time zone, level names/colors from risk-rules). 🧪 `tripMapper.test.ts`
-- [ ] T046 [US1] `fe/hooks/usePlanTrip.ts`, `useTrip.ts`, `useRiskRules.ts` (TanStack Query) and the trip id saved in `localStorage` (FR-035)
-- [ ] T047 [P] [US1] `fe/components/`: `Button`, `Card`, `RiskBadge`, `Legend`, `Spinner`, `ErrorBanner`, `EmptyState`
-- [ ] T048 [US1] `fe/features/trip-form/`: origin/destination autocomplete (debounced), departure date/time (local), load (lb) with field errors (FR-001–FR-004). 🧪 component test for validation
-- [ ] T049 [US1] `fe/features/route-list/`: 3 route cards with summary, eligibility, "No Travel" badge, the recommended badge + explanation, the all-blocked advice panel, the unknown-miles warning, and a checkpoint table per route (ETA, weather, level, reason). 🧪 component test for the recommendation text and the blocked state
-- [ ] T050 [US1] `fe/pages/PlannerPage.tsx` + `App.tsx` layout (sidebar: form + list · main: placeholder for the map) with loading and error states (FR-037, FR-038)
+- [x] T044 [P] [US1] `fe/api/client.ts` (base URL, `ApiError` from the error shape) + `fe/api/types.ts` (contract DTOs) + `trips.ts`, `geocode.ts`, `riskRules.ts`
+- [x] T045 [P] [US1] `fe/mappers/tripMapper.ts`: DTO → view model (decoded polylines, formatted miles/times in local time zone, level names/colors from risk-rules). 🧪 `tripMapper.test.ts`
+- [x] T046 [US1] `fe/hooks/usePlanTrip.ts`, `useTrip.ts`, `useRiskRules.ts` (TanStack Query) and the trip id saved in `localStorage` (FR-035)
+- [x] T047 [P] [US1] `fe/components/`: `Button`, `Card`, `RiskBadge`, `Legend`, `Spinner`, `ErrorBanner`, `EmptyState`
+- [x] T048 [US1] `fe/features/trip-form/`: origin/destination autocomplete (debounced), departure date/time (local), load (lb) with field errors (FR-001–FR-004). 🧪 component test for validation
+- [x] T049 [US1] `fe/features/route-list/`: 3 route cards with summary, eligibility, "No Travel" badge, the recommended badge + explanation, the all-blocked advice panel, the unknown-miles warning, and a checkpoint table per route (ETA, weather, level, reason). 🧪 component test for the recommendation text and the blocked state
+- [x] T050 [US1] `fe/pages/PlannerPage.tsx` + `App.tsx` layout (sidebar: form + list · main: placeholder for the map) with loading and error states (FR-037, FR-038)
 
 **Checkpoint (MVP)**: a real trip planned from the UI shows correct routes, risks and the recommendation. Commit, tag `v0.1-mvp`.
+> Status 2026-12-07: every task is done and tested end to end with recorded provider responses. The live run from the UI
+> needs `MAPBOX_TOKEN` in `backend/.env` and `VITE_USE_MOCK_API=false` in `frontend/.env`.
 
 ---
 

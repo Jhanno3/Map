@@ -108,6 +108,8 @@ export interface TripDTO {
   forecast_limit: { at: string; mile: number };
   changed_checkpoints: string[];
   events: string[];
+  /** Why fewer than 3 routes were found, if so. */
+  route_notice?: string | null;
 }
 
 export interface PlanTripRequest {

@@ -13,17 +13,18 @@ interface RouteListProps {
 
 export function RouteList({ trip, rules, activeRouteId }: RouteListProps) {
   const viewRoute = useMapUiStore((s) => s.viewRoute);
+  const notice =
+    trip.routeNotice ??
+    (trip.routes.length < 3
+      ? `Only ${trip.routes.length} distinct route(s) exist between these places.`
+      : null);
   return (
     <>
       <div className="flex items-baseline justify-between">
         <h2 className="text-[15px] font-semibold">{trip.routes.length} route options</h2>
         <span className="text-muted">ranked by rules</span>
       </div>
-      {trip.routes.length < 3 && (
-        <p className="text-xs text-muted">
-          Only {trip.routes.length} distinct route(s) exist between these places.
-        </p>
-      )}
+      {notice && <p className="text-xs text-muted">{notice}</p>}
       {trip.routes.map((r) => (
         <RouteCard
           key={r.id}

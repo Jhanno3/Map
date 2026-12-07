@@ -10,6 +10,7 @@ from bisect import bisect_left, bisect_right
 from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta
 
+from trips.domain.geo import douglas_peucker
 from trips.domain.models import GeoPoint, Knot, PauseWindow, ProgressProfile, Schedule
 
 
@@ -99,3 +100,33 @@ def _insert_pause(knots: Sequence[Knot], pause: PauseWindow) -> list[Knot]:
     before = [k for k in knots if k.at < start]
     after = [Knot(k.at + shift, k.meters) for k in knots if k.at > start]
     return [*before, Knot(start, held), Knot(pause.end, held), *after]
+
+
+def thin_profile(profile: ProgressProfile, max_points: int = 1500) -> ProgressProfile:
+    """At most `max_points` points, picked by Douglas-Peucker on the line (research.md R5).
+
+    A linear pre-pass first drops points closer together than a small share of the route length,
+    so Douglas-Peucker never runs on tens of thousands of points. The ends are always kept,
+    so total meters and seconds do not change.
+    """
+    if len(profile.line) <= max_points:
+        return profile
+    gap = profile.total_meters / (4 * max_points)
+    spaced = [0]
+    for i in range(1, len(profile.cum_meters) - 1):
+        if profile.cum_meters[i] - profile.cum_meters[spaced[-1]] >= gap:
+            spaced.append(i)
+    spaced.append(len(profile.cum_meters) - 1)
+
+    line = [profile.line[i] for i in spaced]
+    tolerance = 0.01  # miles; doubled until the line is short enough
+    keep = douglas_peucker(line, tolerance)
+    while len(keep) > max_points:
+        tolerance *= 2
+        keep = douglas_peucker(line, tolerance)
+    chosen = [spaced[i] for i in keep]
+    return ProgressProfile(
+        cum_seconds=tuple(profile.cum_seconds[i] for i in chosen),
+        cum_meters=tuple(profile.cum_meters[i] for i in chosen),
+        line=tuple(profile.line[i] for i in chosen),
+    )

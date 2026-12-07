@@ -33,6 +33,8 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Tests always run on the sample data, whatever the local .env says.
+    env: { VITE_USE_MOCK_API: 'true' },
     include: ['src/**/*.test.{ts,tsx}'],
     coverage: {
       provider: 'v8',

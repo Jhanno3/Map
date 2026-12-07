@@ -1,6 +1,7 @@
 """Progress math (research.md R5), driven by the fixture shared with the frontend."""
 
 import json
+import math
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,7 @@ from trips.domain.progress import (
     meters_at_time,
     point_at_meters,
     seconds_at_meters,
+    thin_profile,
     time_at_meters,
 )
 
@@ -79,3 +81,35 @@ def test_a_single_knot_schedule_is_constant() -> None:
 def test_starting_at_the_destination_gives_a_single_knot() -> None:
     schedule = build_schedule(PROFILE, BASE, [], from_meters=160_000)
     assert schedule.knots == (Knot(BASE, 160_000),)
+
+
+def _winding_profile(points: int) -> ProgressProfile:
+    """A long, gently winding road with a point every ~85 m, like a provider's full geometry."""
+    line = tuple(
+        GeoPoint(40.0 + 0.05 * math.sin(i / 200), -100.0 + i * 0.001) for i in range(points)
+    )
+    return ProgressProfile(
+        cum_seconds=tuple(i * 3.0 for i in range(points)),
+        cum_meters=tuple(i * 85.0 for i in range(points)),
+        line=line,
+    )
+
+
+def test_thin_profile_keeps_short_profiles_unchanged() -> None:
+    assert thin_profile(PROFILE, max_points=1500) is PROFILE
+
+
+def test_thin_profile_caps_the_points_and_keeps_the_ends_and_totals() -> None:
+    profile = _winding_profile(20_000)
+    thinned = thin_profile(profile, max_points=1500)
+
+    assert len(thinned.line) <= 1500
+    assert thinned.line[0] == profile.line[0]
+    assert thinned.line[-1] == profile.line[-1]
+    assert thinned.total_meters == profile.total_meters
+    assert thinned.total_seconds == profile.total_seconds
+
+
+def test_thin_profile_raises_its_tolerance_until_the_cap_is_met() -> None:
+    thinned = thin_profile(_winding_profile(20_000), max_points=12)
+    assert 2 <= len(thinned.line) <= 12

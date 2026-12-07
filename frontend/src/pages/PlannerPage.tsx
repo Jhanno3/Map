@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { ErrorBanner } from '@/components/ErrorBanner';
 import { Panel } from '@/components/Panel';
@@ -11,14 +11,16 @@ import { Timeline } from '@/features/timeline/Timeline';
 import { TripForm } from '@/features/trip-form/TripForm';
 import { useLiveClock } from '@/hooks/useLiveClock';
 import { usePlayback } from '@/hooks/usePlayback';
+import { useSavedTripId } from '@/hooks/useSavedTripId';
 import { usePlanTrip, useRiskRules, useTrip } from '@/hooks/useTripQueries';
 import type { TimelineRange } from '@/lib/timeline';
 import { useMapUiStore } from '@/state/mapUiStore';
 
 export function PlannerPage() {
-  const [tripId, setTripId] = useState<string | null>(null);
+  const [tripId, setTripId] = useSavedTripId();
+  const forgetTrip = useCallback(() => setTripId(null), [setTripId]);
   const plan = usePlanTrip(setTripId);
-  const trip = useTrip(tripId);
+  const trip = useTrip(tripId, forgetTrip);
   const { data: rules, error: rulesError } = useRiskRules();
   const viewedRouteId = useMapUiStore((s) => s.viewedRouteId);
 

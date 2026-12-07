@@ -1,0 +1,50 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "dXJuOm1ieHBsYzpBb1E",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -104.984862,
+     39.739236
+    ]
+   },
+   "properties": {
+    "mapbox_id": "dXJuOm1ieHBsYzpBb1E",
+    "feature_type": "place",
+    "name": "Denver",
+    "name_preferred": "Denver",
+    "place_formatted": "Colorado, United States",
+    "full_address": "Denver, Colorado, United States",
+    "coordinates": {
+     "longitude": -104.984862,
+     "latitude": 39.739236
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "dXJuOm1ieHBsYzpBZ1E",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -90.879,
+     35.825
+    ]
+   },
+   "properties": {
+    "mapbox_id": "dXJuOm1ieHBsYzpBZ1E",
+    "feature_type": "place",
+    "name": "Denver",
+    "place_formatted": "Arkansas, United States",
+    "coordinates": {
+     "longitude": -90.879,
+     "latitude": 35.825
+    }
+   }
+  }
+ ],
+ "attribution": "NOTICE: \u00a9 2026 Mapbox and its suppliers. All rights reserved."
+}

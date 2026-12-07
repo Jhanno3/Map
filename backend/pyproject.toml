@@ -53,6 +53,10 @@ select = [
   "RUF",
 ]
 
+[tool.ruff.lint.per-file-ignores]
+# Django's `class Meta` uses plain lists (ordering, constraints, indexes) by convention.
+"trips/entities/*" = ["RUF012"]
+
 [tool.ruff.format]
 quote-style = "double"
 

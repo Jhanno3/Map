@@ -1,0 +1,182 @@
+{
+ "routes": [
+  {
+   "weight_name": "auto",
+   "weight": 44456.2,
+   "duration": 44456.2,
+   "distance": 1155859.4,
+   "legs": [
+    {
+     "via_waypoints": [],
+     "annotation": {
+      "distance": [
+       40533.1,
+       40469.4,
+       40405.4,
+       40341.0,
+       40276.4,
+       42546.8,
+       42479.8,
+       42412.4,
+       42344.9,
+       42277.0,
+       42208.9,
+       42140.6,
+       42072.0,
+       72707.6,
+       53796.5,
+       53736.3,
+       50435.1,
+       50433.8,
+       50432.7,
+       40215.7,
+       40160.5,
+       40105.2,
+       40049.6,
+       41169.3,
+       41093.0,
+       41016.4
+      ],
+      "duration": [
+       1559.0,
+       1556.5,
+       1554.1,
+       1551.6,
+       1549.1,
+       1636.4,
+       1633.8,
+       1631.2,
+       1628.7,
+       1626.0,
+       1623.4,
+       1620.8,
+       1618.2,
+       2796.4,
+       2069.1,
+       2066.8,
+       1939.8,
+       1939.8,
+       1939.7,
+       1546.8,
+       1544.6,
+       1542.5,
+       1540.4,
+       1583.4,
+       1580.5,
+       1577.6
+      ]
+     },
+     "weight": 44456.2,
+     "duration": 44456.2,
+     "steps": [],
+     "distance": 1155859.4,
+     "summary": "US 287, US 87"
+    }
+   ],
+   "geometry": "w~oo}@ns_swDoc{L~suSoc{L~suSoc{L~suSoc{L~suSoc{L~suSal~Hh|mXcl~Hj|mXcl~Hh|mXal~Hj|mXal~Hj|mXcl~Hh|mXcl~Hh|mXal~Hj|mX_`hf@vctGojjY~inOojjY~inOubsZt`eAsbsZr`eAubsZt`eA}p}PrcjO}p}PrcjO}p}PrcjO}p}PrcjOamtHvblYcmtHvblYamtHvblY"
+  },
+  {
+   "weight_name": "auto",
+   "weight": 47133.3,
+   "duration": 47133.3,
+   "distance": 1343294.9,
+   "legs": [
+    {
+     "via_waypoints": [],
+     "annotation": {
+      "distance": [
+       43806.9,
+       43797.9,
+       43788.6,
+       43779.3,
+       43770.0,
+       43760.7,
+       43751.2,
+       41230.3,
+       41229.5,
+       41228.5,
+       41227.6,
+       41226.8,
+       41225.8,
+       43524.8,
+       43516.6,
+       43508.5,
+       49539.7,
+       49530.7,
+       49521.7,
+       53289.0,
+       53176.0,
+       53062.6,
+       45470.5,
+       45487.6,
+       45504.7,
+       45521.8,
+       45538.9,
+       41169.3,
+       41093.0,
+       41016.4
+      ],
+      "duration": [
+       1537.1,
+       1536.8,
+       1536.4,
+       1536.1,
+       1535.8,
+       1535.5,
+       1535.1,
+       1446.7,
+       1446.6,
+       1446.6,
+       1446.6,
+       1446.6,
+       1446.5,
+       1527.2,
+       1526.9,
+       1526.6,
+       1738.2,
+       1737.9,
+       1737.6,
+       1869.8,
+       1865.8,
+       1861.8,
+       1595.5,
+       1596.1,
+       1596.7,
+       1597.3,
+       1597.9,
+       1444.5,
+       1441.9,
+       1439.2
+      ]
+     },
+     "weight": 47133.3,
+     "duration": 47133.3,
+     "steps": [],
+     "distance": 1343294.9,
+     "summary": "I 35, I 70"
+    }
+   ],
+   "geometry": "w~oo}@ns_swD{xmVdvgE}xmVfvgE{xmVdvgE{xmVfvgE{xmVdvgE}xmVfvgE{xmVdvgEyoqUss{@{oqUss{@yoqUss{@yoqUss{@{oqUss{@yoqUss{@}umVlcvD{umVjcvD}umVlcvDmiXnx{a@kiXnx{a@miXnx{a@oioI~lbb@oioI~lbb@oioI~lbb@vor@ndf_@vor@ndf_@vor@ndf_@vor@ndf_@vor@ndf_@amtHvblYcmtHvblYamtHvblY"
+  }
+ ],
+ "waypoints": [
+  {
+   "distance": 3.2,
+   "name": "",
+   "location": [
+    -96.797,
+    32.7767
+   ]
+  },
+  {
+   "distance": 3.2,
+   "name": "",
+   "location": [
+    -104.9903,
+    39.7392
+   ]
+  }
+ ],
+ "code": "Ok",
+ "uuid": "fixture-dallas-denver"
+}
