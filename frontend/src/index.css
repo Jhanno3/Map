@@ -1,0 +1,73 @@
+@import 'tailwindcss';
+@import 'maplibre-gl/dist/maplibre-gl.css';
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+
+/* Design tokens from design/claude-design/RoutePlanner.css */
+@theme {
+  --color-bg: #0e1217;
+  --color-panel: #121820;
+  --color-input: #161c23;
+  --color-raised: #18212b;
+  --color-active: #1e2a36;
+  --color-grid: #1c242d;
+  --color-line: #24303b;
+  --color-line-2: #2a3440;
+  --color-line-3: #3a4654;
+  --color-text: #e6ebf0;
+  --color-soft: #a7b3c0;
+  --color-muted: #8e9baa;
+  --color-tick: #6f7d8c;
+  --color-accent: #4fb3d9;
+
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  body {
+    @apply bg-bg font-sans text-[14px] text-text antialiased;
+  }
+  input[type='range'] {
+    accent-color: var(--color-accent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .hatched {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      var(--color-line-2) 0 4px,
+      transparent 4px 8px
+    );
+  }
+}
+
+/* MapLibre popup restyled to the dark panel look; above the deck.gl canvas */
+.maplibregl-popup {
+  z-index: 10;
+}
+.maplibregl-popup-content {
+  @apply rounded-xl border border-line bg-panel p-3 text-text shadow-lg;
+}
+.maplibregl-popup-tip {
+  display: none;
+}
+.maplibregl-ctrl-attrib {
+  @apply bg-bg/70! text-[10px] text-muted;
+}
+.maplibregl-ctrl-attrib a {
+  @apply text-soft;
+}

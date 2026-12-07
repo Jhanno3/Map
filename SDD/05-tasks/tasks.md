@@ -17,16 +17,16 @@
 
 ## Phase 1 — Setup
 
-- [ ] T001 Create the repo layout (`backend/`, `frontend/`, `SDD/` already exists), a root `README.md` stub, `.gitignore`, `.editorconfig`, and `git init` on `main`
-- [ ] T002 Create the Django project `backend/config/` with split settings `base/dev/prod/test`, env loading (`django-environ`), and the `trips` app with all layer folders from plan.md (empty `__init__.py`)
-- [ ] T003 [P] `backend/pyproject.toml`: dependencies (django, djangorestframework, psycopg[binary], httpx, django-environ, django-cors-headers, whitenoise, gunicorn) + dev (pytest, pytest-django, respx, ruff, mypy, django-stubs, djangorestframework-stubs, import-linter)
-- [ ] T004 [P] Configure ruff, mypy (strict for `trips/domain`, `trips/services`), and pytest (`DJANGO_SETTINGS_MODULE=config.settings.test`) in `pyproject.toml`
-- [ ] T005 [P] Write the `import-linter` contracts that enforce the layer rules from plan.md ("Dependency rules") in `backend/pyproject.toml`
-- [ ] T006 [P] `backend/.env.example`, the local Postgres setup from quickstart.md, `DATABASE_URL` wiring, and the `DatabaseCache` setting + `createcachetable`
-- [ ] T007 [P] Scaffold the frontend: Vite + React 19 + TS strict, Tailwind, ESLint + Prettier, Vitest + Testing Library, path alias `@/` → `src/`, and the folder layout from plan.md
-- [ ] T008 [P] Frontend dependencies: `@tanstack/react-query`, `zustand`, `react-map-gl`, `maplibre-gl`, `@deck.gl/react`, `@deck.gl/layers`, `@mapbox/polyline`; `frontend/.env.example` with `VITE_API_BASE_URL`
-- [ ] T009 [P] Add a CI workflow `.github/workflows/ci.yml` that runs on push and pull request: backend (ruff, mypy, lint-imports, `pytest --cov --cov-report=xml`) and frontend (lint, typecheck, `vitest run --coverage` with the lcov reporter)
-- [ ] T009a `sonar-project.properties` at the root (organization/project keys, sources, tests, exclusions, coverage report paths: see research.md R13) + a `sonarcloud` job in `ci.yml` that runs after both test jobs, downloads their coverage artifacts and runs `SonarSource/sonarqube-scan-action` with `sonar.qualitygate.wait=true`
+- [x] T001 Create the repo layout (`backend/`, `frontend/`, `SDD/` already exists), a root `README.md` stub, `.gitignore`, `.editorconfig`, and `git init` on `main`
+- [x] T002 Create the Django project `backend/config/` with split settings `base/dev/prod/test`, env loading (`django-environ`), and the `trips` app with all layer folders from plan.md (empty `__init__.py`)
+- [x] T003 [P] `backend/pyproject.toml`: dependencies (django, djangorestframework, psycopg[binary], httpx, django-environ, django-cors-headers, whitenoise, gunicorn) + dev (pytest, pytest-django, respx, ruff, mypy, django-stubs, djangorestframework-stubs, import-linter)
+- [x] T004 [P] Configure ruff, mypy (strict for `trips/domain`, `trips/services`), and pytest (`DJANGO_SETTINGS_MODULE=config.settings.test`) in `pyproject.toml`
+- [x] T005 [P] Write the `import-linter` contracts that enforce the layer rules from plan.md ("Dependency rules") in `backend/pyproject.toml`
+- [x] T006 [P] `backend/.env.example`, the local Postgres setup from quickstart.md, `DATABASE_URL` wiring, and the `DatabaseCache` setting + `createcachetable`
+- [x] T007 [P] Scaffold the frontend: Vite + React 19 + TS strict, Tailwind, ESLint + Prettier, Vitest + Testing Library, path alias `@/` → `src/`, and the folder layout from plan.md
+- [x] T008 [P] Frontend dependencies: `@tanstack/react-query`, `zustand`, `react-map-gl`, `maplibre-gl`, `@deck.gl/react`, `@deck.gl/layers`, `@mapbox/polyline`; `frontend/.env.example` with `VITE_API_BASE_URL`
+- [x] T009 [P] Add a CI workflow `.github/workflows/ci.yml` that runs on push and pull request: backend (ruff, mypy, lint-imports, `pytest --cov --cov-report=xml`) and frontend (lint, typecheck, `vitest run --coverage` with the lcov reporter)
+- [x] T009a `sonar-project.properties` at the root (organization/project keys, sources, tests, exclusions, coverage report paths: see research.md R13) + a `sonarcloud` job in `ci.yml` that runs after both test jobs, downloads their coverage artifacts and runs `SonarSource/sonarqube-scan-action` with `sonar.qualitygate.wait=true`
 - [ ] T009b **(manual, user)** Create the SonarCloud organization + project from the GitHub repo, turn **Automatic Analysis off**, add the `SONAR_TOKEN` secret to GitHub, and set the "Sonar way" quality gate
 
 **Checkpoint**: `pytest`, `lint-imports`, `npm run test` and `npm run lint` all run green on empty projects, and the first SonarCloud analysis appears with a passing quality gate.
@@ -64,6 +64,11 @@ All of this is pure Python with no Django imports. Every module is test-first.
 **Checkpoint**: the entire risk, sampling, progress, scoring and ranking logic is green. The brief's 40 % logic is proven without any API or UI.
 
 ---
+
+> **Note (2026-12-07): UI built early from the Claude Design** (`design/README.md`). The frontend of
+> US1–US3 (T044–T050, T051–T056, T063–T071) already exists and runs on sample data in the contract
+> shape (`frontend/src/api/mock`). Those tasks stay open until they are connected to the real
+> backend: then only `frontend/src/api/*` changes (set `VITE_USE_MOCK_API=false`).
 
 ## Phase 3 — User Story 1: Plan a trip and get the safest route (P1) 🎯 MVP
 
