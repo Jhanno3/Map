@@ -94,7 +94,7 @@ export function MapView({ trip, activeRoute, rules, range }: MapViewProps) {
       : undefined;
 
   return (
-    <div className="relative aspect-[100/60] min-h-[360px] w-full overflow-hidden rounded-[14px] border border-line bg-[#141A21]">
+    <div className="relative h-[clamp(300px,calc(100dvh-286px),760px)] w-full overflow-hidden rounded-[14px] border border-line bg-[#141A21]">
       <Map
         ref={mapRef}
         mapStyle={MAP_STYLE}
