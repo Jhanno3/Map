@@ -1,0 +1,236 @@
+# Tasks: Weather-Aware Truck Routing
+
+**Phase**: 05 — Tasks · **Date**: 2026-12-07
+**Inputs**: `SDD/04-plan/plan.md`, `research.md`, `data-model.md`, `contracts/api.md` · `SDD/02-specify/spec.md`
+
+## How to read this list
+
+- `T###` is the task id, in execution order.
+- **[P]** means it can run in parallel with the other [P] tasks around it (different files, no dependency).
+- **[US1]–[US4]** link the task to its user story in the spec. Setup, foundation and polish tasks have no label.
+- **🧪 TEST FIRST**: write the test, watch it **fail**, then implement (Constitution II).
+  Each test task comes right before the implementation task it covers.
+- Paths are relative to the repository root. `be/` = `backend/trips/`, `fe/` = `frontend/src/`.
+- Each phase ends with a **Checkpoint**: what must work before moving on.
+
+---
+
+## Phase 1 — Setup
+
+- [ ] T001 Create the repo layout (`backend/`, `frontend/`, `SDD/` already exists), a root `README.md` stub, `.gitignore`, `.editorconfig`, and `git init` on `main`
+- [ ] T002 Create the Django project `backend/config/` with split settings `base/dev/prod/test`, env loading (`django-environ`), and the `trips` app with all layer folders from plan.md (empty `__init__.py`)
+- [ ] T003 [P] `backend/pyproject.toml`: dependencies (django, djangorestframework, psycopg[binary], httpx, django-environ, django-cors-headers, whitenoise, gunicorn) + dev (pytest, pytest-django, respx, ruff, mypy, django-stubs, djangorestframework-stubs, import-linter)
+- [ ] T004 [P] Configure ruff, mypy (strict for `trips/domain`, `trips/services`), and pytest (`DJANGO_SETTINGS_MODULE=config.settings.test`) in `pyproject.toml`
+- [ ] T005 [P] Write the `import-linter` contracts that enforce the layer rules from plan.md ("Dependency rules") in `backend/pyproject.toml`
+- [ ] T006 [P] `backend/.env.example`, the local Postgres setup from quickstart.md, `DATABASE_URL` wiring, and the `DatabaseCache` setting + `createcachetable`
+- [ ] T007 [P] Scaffold the frontend: Vite + React 19 + TS strict, Tailwind, ESLint + Prettier, Vitest + Testing Library, path alias `@/` → `src/`, and the folder layout from plan.md
+- [ ] T008 [P] Frontend dependencies: `@tanstack/react-query`, `zustand`, `react-map-gl`, `maplibre-gl`, `@deck.gl/react`, `@deck.gl/layers`, `@mapbox/polyline`; `frontend/.env.example` with `VITE_API_BASE_URL`
+- [ ] T009 [P] Add a CI workflow `.github/workflows/ci.yml` that runs on push and pull request: backend (ruff, mypy, lint-imports, `pytest --cov --cov-report=xml`) and frontend (lint, typecheck, `vitest run --coverage` with the lcov reporter)
+- [ ] T009a `sonar-project.properties` at the root (organization/project keys, sources, tests, exclusions, coverage report paths: see research.md R13) + a `sonarcloud` job in `ci.yml` that runs after both test jobs, downloads their coverage artifacts and runs `SonarSource/sonarqube-scan-action` with `sonar.qualitygate.wait=true`
+- [ ] T009b **(manual, user)** Create the SonarCloud organization + project from the GitHub repo, turn **Automatic Analysis off**, add the `SONAR_TOKEN` secret to GitHub, and set the "Sonar way" quality gate
+
+**Checkpoint**: `pytest`, `lint-imports`, `npm run test` and `npm run lint` all run green on empty projects, and the first SonarCloud analysis appears with a passing quality gate.
+
+---
+
+## Phase 2 — Foundation: domain core (blocks every story)
+
+All of this is pure Python with no Django imports. Every module is test-first.
+
+- [ ] T010 `be/domain/models.py`: enums and dataclasses from data-model.md §1 (`RiskLevel`, `RiskFactor`, `GeoPoint`, `WeatherSample`, `RiskAssessment`, `Checkpoint`, `RouteSummary`, `RouteOption`, `Recommendation`, `Trip`, …) and `be/domain/errors.py`
+- [ ] T011 🧪 [P] `be/tests/domain/test_geo.py`: haversine (known city pairs ±0.5 %), perpendicular offset, overlap ratio, Douglas-Peucker keeps the endpoints
+- [ ] T012 [P] `be/domain/geo.py`: make T011 pass
+- [ ] T013 🧪 `be/tests/domain/test_thresholds.py`: a parametrized table of **every edge** for wind/rain/snow from FR-011, at the edge, edge−ε and edge+ε (for example wind 24.99→1, 25→2, 34.99→2, 35→3, 54.99→4, 55→5; rain 0.0999→1, 0.10→2, 0.25→3, 0.50→4, 1.00→4, 1.0001→5; snow 0.5→2, 2.0→4, 3.0→4, 3.0001→5)
+- [ ] T014 `be/domain/risk/thresholds.py`: the single declarative `THRESHOLDS` table with inclusive/exclusive flags, plus `level_for(factor, value)`. Makes T013 pass
+- [ ] T015 🧪 `be/tests/domain/test_classifier.py`:
+  - load rules: wind 45–54.99 with 30,000 lb → Severe and with 30,001 lb → No Travel; wind 35–44.99 with 40,000 lb → High and with 40,001 lb → Severe; wind ≥ 55 → No Travel at any load
+  - load rules never lower the level
+  - the worst factor wins, and ties report every factor
+  - sustained wind is used, and gusts are ignored (FR-014)
+- [ ] T016 `be/domain/risk/classifier.py`: `classify(weather, load_lb) -> RiskAssessment` with `factors` and a human `reason` builder. Makes T015 pass
+- [ ] T017 🧪 [P] `be/tests/domain/test_progress.py` + the shared fixture `be/tests/fixtures/progress_cases.json`: meters_at_time / time_at_meters / point_at_meters, build_schedule with a start offset and with pauses (flat parts), and clamping before the start / after arrival
+- [ ] T018 [P] `be/domain/progress.py`: make T017 pass
+- [ ] T019 🧪 [P] `be/tests/domain/test_sampling.py`: `choose_interval` (299.9→10, 300→25, 1000→25, 1000.1→50); checkpoints at 0, every N, and the destination; a route shorter than N gives only origin + destination; ETAs come from the schedule
+- [ ] T020 [P] `be/domain/sampling.py`: make T019 pass
+- [ ] T021 🧪 [P] `be/tests/domain/test_scoring.py`: worse-of-two-ends miles (FR-015), Severe/High/No Travel/unknown miles, distance-weighted average risk that excludes unknown miles, eligible = no No Travel miles
+- [ ] T022 [P] `be/domain/scoring.py`: make T021 pass
+- [ ] T023 🧪 [P] `be/tests/domain/test_ranking.py`:
+  - No Travel routes are never chosen; all blocked → `route_id=None` + advice
+  - every tie level: Severe miles → High miles → average risk → travel time
+  - the correct `DecidingCriterion` (including `only_eligible`) and its explanation text
+- [ ] T024 [P] `be/domain/ranking.py`: make T023 pass
+- [ ] T025 Expose `GET /api/v1/risk-rules` early (controller + serializer generated from `THRESHOLDS`), because the UI legend depends on it. 🧪 test in `be/tests/controllers/test_risk_rules.py`
+
+**Checkpoint**: the entire risk, sampling, progress, scoring and ranking logic is green. The brief's 40 % logic is proven without any API or UI.
+
+---
+
+## Phase 3 — User Story 1: Plan a trip and get the safest route (P1) 🎯 MVP
+
+**Goal**: `POST /trips` returns 3 evaluated routes + a recommendation, and the UI shows them as a list (the map comes in US2).
+**Independent test**: plan a trip through the UI. The list shows 3 routes, their summaries, eligibility and the recommendation with its reason.
+
+### Ports, adapters & persistence
+- [ ] T026 [US1] `be/services/ports.py`: Protocols `RoutingProvider`, `GeocodingProvider`, `WeatherProvider`, `TripRepository`, `Clock`
+- [ ] T027 [P] [US1] `be/adapters/http.py` (shared httpx client, timeouts, one retry on 5xx, mapping to `ProviderError`) and `be/adapters/cache.py`
+- [ ] T028 🧪 [P] [US1] Record fixtures (`be/tests/fixtures/mapbox_directions_*.json`, `mapbox_geocoding_*.json`, `open_meteo_*.json`) and write adapter tests: polyline6 decoding, per-segment annotations → `ProgressProfile`, Open-Meteo multi-location parsing, **unit conversion to mph and in/hr (including snowfall)**, and provider errors → `ProviderError`
+- [ ] T029 [P] [US1] `be/adapters/mapbox_routing.py`: Directions with alternatives + annotations → `RouteOption` candidates
+- [ ] T030 [P] [US1] `be/adapters/mapbox_geocoding.py`: US-only autocomplete, cached
+- [ ] T031 [P] [US1] `be/adapters/open_meteo_weather.py`: batched hourly forecast, the nearest hour to each ETA, `None` beyond the horizon, cached per 0.1° per hour
+- [ ] T032 [US1] `be/entities/*.py` (all six tables from data-model.md §2 with constraints and indexes) + `be/models.py` re-export + the first migration
+- [ ] T033 [US1] `be/mappers/trip_mapper.py` + `be/repositories/trip_repository.py` (`DjangoTripRepository`: save/get with the related routes, checkpoints, updates and pauses in one transaction). 🧪 test in `be/tests/repositories/test_trip_repository.py` (round trip domain → db → domain is equal)
+
+### Use case
+- [ ] T034 🧪 [US1] `be/tests/services/test_route_planner.py` with a fake routing provider: 3 routes are returned as-is; with 1 or 2, the via-point fallback is used; overlapping candidates (≥ 80 %) are dropped; fewer than 3 come with a reason
+- [ ] T035 [US1] `be/services/route_planner.py`: make T034 pass (parallel candidate requests)
+- [ ] T036 🧪 [US1] `be/tests/services/test_trip_evaluator.py` with a fake weather provider: weather is requested **at each ETA hour** (never "now"), the beyond-horizon case, the classification → summary → recommendation chain, and the all-blocked advice
+- [ ] T037 [US1] `be/services/trip_evaluator.py`: make T036 pass (parallel per-route weather calls)
+- [ ] T038 🧪 [US1] `be/tests/services/test_plan_trip.py`: the full use case with fakes → the trip is saved with status PLANNED and weather update 0
+- [ ] T039 [US1] `be/services/plan_trip.py` + `be/services/geocode.py`
+
+### API
+- [ ] T040 [P] [US1] `be/dtos/requests.py` / `responses.py` + `be/mappers/trip_dto_mapper.py` (TripResponse as in contracts/api.md, including checkpoint `reason` and the recommendation `explanation`)
+- [ ] T041 [US1] `be/controllers/serializers.py` (validation: load 1–80,000, departure ≥ now, lat/lon ranges) + `error_handler.py` (the error shape and status table from contracts/api.md)
+- [ ] T042 🧪 [US1] `be/tests/controllers/test_trips_api.py`: `POST /trips` returns 201 with the contract shape; 400 on bad input; 422 location/no route; 502 provider down. `GET /trips/{id}`, `GET /geocode`
+- [ ] T043 [US1] `be/controllers/trip_controller.py`, `geocode_controller.py`, `urls.py`, `be/composition.py` (wire the real adapters + repository)
+
+### Frontend
+- [ ] T044 [P] [US1] `fe/api/client.ts` (base URL, `ApiError` from the error shape) + `fe/api/types.ts` (contract DTOs) + `trips.ts`, `geocode.ts`, `riskRules.ts`
+- [ ] T045 [P] [US1] `fe/mappers/tripMapper.ts`: DTO → view model (decoded polylines, formatted miles/times in local time zone, level names/colors from risk-rules). 🧪 `tripMapper.test.ts`
+- [ ] T046 [US1] `fe/hooks/usePlanTrip.ts`, `useTrip.ts`, `useRiskRules.ts` (TanStack Query) and the trip id saved in `localStorage` (FR-035)
+- [ ] T047 [P] [US1] `fe/components/`: `Button`, `Card`, `RiskBadge`, `Legend`, `Spinner`, `ErrorBanner`, `EmptyState`
+- [ ] T048 [US1] `fe/features/trip-form/`: origin/destination autocomplete (debounced), departure date/time (local), load (lb) with field errors (FR-001–FR-004). 🧪 component test for validation
+- [ ] T049 [US1] `fe/features/route-list/`: 3 route cards with summary, eligibility, "No Travel" badge, the recommended badge + explanation, the all-blocked advice panel, the unknown-miles warning, and a checkpoint table per route (ETA, weather, level, reason). 🧪 component test for the recommendation text and the blocked state
+- [ ] T050 [US1] `fe/pages/PlannerPage.tsx` + `App.tsx` layout (sidebar: form + list · main: placeholder for the map) with loading and error states (FR-037, FR-038)
+
+**Checkpoint (MVP)**: a real trip planned from the UI shows correct routes, risks and the recommendation. Commit, tag `v0.1-mvp`.
+
+---
+
+## Phase 4 — User Story 2: See it all on the map (P1)
+
+**Goal**: routes, risk-colored lines, checkpoints, popups and the selection on a GPU map.
+**Independent test**: after planning, all routes are drawn and the recommended one stands out. Clicking a checkpoint shows its details, and selecting a route in the list highlights it.
+
+- [ ] T051 [US2] `fe/features/map/MapView.tsx`: react-map-gl/maplibre with the OpenFreeMap style + a `DeckGLOverlay` (interleaved), fit to the trip bounds
+- [ ] T052 [P] [US2] `fe/features/map/layers/routesLayer.ts`: deck.gl `PathLayer` with per-segment risk colors (built from checkpoints), the recommended route wider and on top, the others dimmed, ineligible routes with a dashed style
+- [ ] T053 [P] [US2] `fe/features/map/layers/checkpointsLayer.ts`: `ScatterplotLayer` colored by level, pickable, with a highlight on hover
+- [ ] T054 [P] [US2] `fe/features/map/CheckpointPopup.tsx`: ETA, wind/gust/rain/snow, level badge, reason (FR-021)
+- [ ] T055 [US2] `fe/state/mapUiStore.ts` (selected route and checkpoint, layer toggles) + list ↔ map selection sync
+- [ ] T056 [P] [US2] Origin/destination markers + the map `Legend` (from risk-rules)
+
+**Checkpoint**: US1 + US2 together match the brief's "show all routes, checkpoints, risk levels, ETAs and route summaries on a map".
+
+---
+
+## Phase 5 — User Story 3: Heatmap + whole-trip timeline (P1)
+
+**Goal**: a corridor heatmap for 48 h after each update, and a whole-trip timeline with the live point, grey/blue/no-forecast parts, a shadow truck and Back to live, all with no network per step.
+**Independent test**: drag the timeline from start to end. The heatmap and shadow truck move together, with 0 network requests and no stutter.
+
+### Backend
+- [ ] T057 🧪 [US3] `be/tests/domain/test_corridor.py`: the buffer around routes, the cell size grows until ≤ 400 cells, the mask covers the routes, row-major indexing
+- [ ] T058 [US3] `be/domain/corridor.py`: make T057 pass
+- [ ] T059 🧪 [US3] `be/tests/services/test_heatmap_service.py` with a fake weather provider: 49 frames, `risk` computed with the **domain classifier** for the trip's load, uint8 quantization + 255 = no data, chunking of locations
+- [ ] T060 [US3] `be/services/heatmap_service.py` + saving the grid per weather update; call it from `plan_trip`
+- [ ] T061 [US3] `GET /trips/{id}/heatmap?update=` controller + base64 encoding. 🧪 API test for the shape (contracts/api.md HeatmapResponse)
+- [ ] T062 [US3] Add `forecast_limit {at, mile}` and `schedule.knots` to TripResponse (FR-025h). 🧪 mapper test
+
+### Frontend
+- [ ] T063 🧪 [P] [US3] `fe/lib/progress.test.ts` using the **same** `progress_cases.json` fixture as T017
+- [ ] T064 [P] [US3] `fe/lib/progress.ts`: `metersAtTime`, `pointAtMeters` (binary search). Makes T063 pass
+- [ ] T065 🧪 [P] [US3] `fe/lib/heatmapFrames.test.ts`: base64 → bytes, the mask applied, the color scale per variable, 255 → transparent
+- [ ] T066 [P] [US3] `fe/lib/heatmapFrames.ts`: pre-render 49 `ImageBitmap`s per variable (OffscreenCanvas when available)
+- [ ] T067 [US3] `fe/hooks/useHeatmap.ts`: loads every weather update not yet loaded, keeps old ones, and has `frameFor(time)` = the latest update issued ≤ time (FR-023)
+- [ ] T068 [US3] `fe/state/timelineStore.ts`: `liveTime` (a 1 s ticker), `selectedTime`, `isLive`, `backToLive()`, using a transient subscription API for the map. 🧪 store test
+- [ ] T069 [US3] `fe/features/map/layers/heatmapLayer.ts`: a `BitmapLayer` whose `image` swaps from the store subscription without a React re-render, plus a variable toggle (risk/wind/rain/snow) (FR-024)
+- [ ] T070 [US3] `fe/features/map/layers/trucksLayer.ts`: the real truck (FR-025d) + the shadow truck (a different color, semi-transparent, only when `!isLive`) (FR-025c)
+- [ ] T071 [US3] `fe/features/timeline/Timeline.tsx`:
+  - whole-trip range, grey up to the live point, blue up to the forecast limit, hatched "no forecast yet" after it
+  - the arrival mark and the "forecast to mile X" label
+  - drag anywhere (pointer events + rAF throttle), offset + absolute time label, **Back to live**
+  - the "no forecast for this time yet" message (FR-025–FR-025i)
+  - 🧪 component test for the colors and Back to live
+- [ ] T072 [US3] Performance pass (SC-003, SC-003a): Profiler/DevTools check while dragging (0 requests, no long tasks); `React.memo` / selector fixes where needed; record the result in `SDD/04-plan/quickstart.md` §6
+
+**Checkpoint**: the whole brief (US1–US3) is done. Commit, tag `v0.2-brief-complete`.
+
+---
+
+## Phase 6 — User Story 4: Start, pause, resume (P2)
+
+**Goal**: saved trips with the Start/Pause/Resume lifecycle, auto-pause, alternatives on resume, Blocked, and the hourly refresh.
+**Independent test**: in simulated mode, start → pause → advance 3 h → resume. The ETAs shift, the weather reloads and changed checkpoints are highlighted. Standing still more than 60 min → auto-pause, and moving more than 1 mile → auto-resume.
+
+### Domain
+- [ ] T073 🧪 [P] [US4] `be/tests/domain/test_lifecycle.py`: every allowed transition in data-model.md, invalid ones raise `InvalidTransition`, and `observed_at` going backwards raises `ClockRegression`
+- [ ] T074 [P] [US4] `be/domain/lifecycle.py`: make T073 pass
+- [ ] T075 🧪 [P] [US4] `be/tests/domain/test_stationary.py`: 59 min still → nothing; 61 min within 1 mile → auto-pause starting at the anchor time; > 1 mile away → the anchor moves / auto-resume; GPS jitter under 1 mile doesn't reset the anchor
+- [ ] T076 [P] [US4] `be/domain/stationary.py`: make T075 pass
+
+### Services & API
+- [ ] T077 🧪 [US4] `be/tests/services/test_trip_lifecycle.py` with fakes + a fixed clock:
+  - start rebuilds the schedule from the actual start
+  - pause and resume: the remainder is re-evaluated from the resume time and position, and changed checkpoints are marked
+  - High/Severe/No Travel → 3 alternatives from the current position
+  - No Travel + no eligible alternative → BLOCKED + advice; check-again
+  - select-route; reaching the destination → COMPLETED
+- [ ] T078 [US4] `be/services/trip_lifecycle.py` (start, pause, resume, check_again, select_route, observe_position): make T077 pass, reusing `route_planner` + `trip_evaluator` + `heatmap_service`
+- [ ] T079 🧪 [US4] `be/tests/services/test_weather_refresh.py`: does nothing if the last update is < 55 min old; otherwise a new update, the remaining route re-evaluated, the forecast limit moved forward
+- [ ] T080 [US4] `be/services/weather_refresh.py`: make T079 pass
+- [ ] T081 [US4] `observed_at` checks per clock mode (±5 min for live, monotonic for simulated) in the service layer (R7)
+- [ ] T082 🧪 [US4] `be/tests/controllers/test_lifecycle_api.py`: the full simulated flow plan → start → positions → auto-pause → auto-resume → pause → resume → refresh, plus the 409s
+- [ ] T083 [US4] Controllers + routes for `start`, `positions`, `pause`, `resume`, `check-again`, `select-route`, `refresh` (contracts/api.md)
+
+### Frontend
+- [ ] T084 [US4] `fe/hooks/useTripCommands.ts`: mutations for every lifecycle command, updating the trip query cache from the response
+- [ ] T085 [P] [US4] `fe/lib/simulator.ts` (a simulated clock with speed control and a position moved along the route) + 🧪 `simulator.test.ts`
+- [ ] T086 [US4] `fe/hooks/usePositionFeed.ts`: GPS (`watchPosition`) or the simulator → `POST /positions` every 60 s while Driving/auto-paused; GPS denied → a message, and auto-pause turned off (spec edge case)
+- [ ] T087 [US4] `fe/hooks/useHourlyRefresh.ts`: every 60 min while Driving, and on page open if the last update is > 60 min old (FR-025j)
+- [ ] T088 [US4] `fe/features/trip-control/`:
+  - Start (choose a route) / Pause / Resume / Check again buttons following the status
+  - status banner (Driving, Paused (manual/auto), Blocked + safe-place advice, Completed)
+  - alternatives dialog after a resume (keep or switch)
+  - simulator panel (clock speed, "+1 h", drag the truck)
+- [ ] T089 [US4] Highlight changed checkpoints on the map and in the list after any update (FR-025j); pause segments shown on the timeline
+- [ ] T090 [US4] Restore the active trip on reload (FR-035) and the live/simulated mode selector in the trip form
+
+**Checkpoint**: the full spec is done.
+
+---
+
+## Phase 7 — Polish, deployment & deliverables
+
+- [ ] T091 [P] Accessibility pass: keyboard-operable timeline (arrow keys = ±1 h), color contrast of risk colors, text labels next to colors
+- [ ] T092 [P] Responsive layout (sidebar collapses on narrow screens)
+- [ ] T093 [P] `backend/Dockerfile` (gunicorn + whitenoise), `render.yaml`, Neon `DATABASE_URL`, production CORS/ALLOWED_HOSTS
+- [ ] T094 [P] Vercel project for `frontend/` with `VITE_API_BASE_URL`
+- [ ] T095 Deploy, then run the quickstart demo script against the hosted URLs and fix what breaks
+- [ ] T096 `README.md`: CI + SonarCloud badges (quality gate, coverage, maintainability), overview, architecture diagram (layers), rule interpretations (link to `SDD/03-clarify/clarifications.md`), provider choices, setup, tests, known limits (GPS only while the page is open), and the hosted link
+- [ ] T097 Final quality gate: ruff, mypy, lint-imports, pytest, eslint, tsc and vitest all green in CI; **SonarCloud quality gate passed** with 0 open issues on new code and the hotspots reviewed; remove dead code
+- [ ] T098 Record the 5–10 min Loom following quickstart.md §5 and add the link to the README
+
+---
+
+## Dependencies & order
+
+```text
+Phase 1 Setup ─▶ Phase 2 Domain core ─▶ Phase 3 US1 (MVP) ─▶ Phase 4 US2 ─▶ Phase 5 US3 ─▶ Phase 6 US4 ─▶ Phase 7
+                                             │
+                                             └─ US2 and US3's frontend lib tasks (T063–T066) can start once T044/T045 are done
+```
+
+- Inside a phase: the 🧪 test task → its implementation task → the next pair.
+- From T009b on, every push is checked by SonarCloud. Fix new issues in the same phase they appear, not at the end.
+- US4 depends on US1 (trips saved) and US3 (timeline, heatmap per update).
+- **Suggested commits**: one per finished test+implementation pair, and a tag at each checkpoint.
+
+## Parallel examples
+
+- **Phase 2**: T011/T012 (geo), T017/T018 (progress), T019/T020 (sampling), T021/T022 (scoring) and T023/T024 (ranking) are independent files and can be done in any order after T014/T016.
+- **Phase 3**: the adapters T029, T030 and T031 are parallel once T026–T028 exist. The frontend tasks T044–T047 are parallel with the backend use-case tasks.
+- **Phase 5**: T063–T066 (frontend pure libs) are parallel with T057–T061 (backend heatmap).
+
+## Totals
+
+100 tasks · Setup 11 · Domain core 16 · US1 25 · US2 6 · US3 16 · US4 18 · Polish 8
