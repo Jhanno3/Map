@@ -1,0 +1,123 @@
+import type { MapboxOverlay } from '@deck.gl/mapbox';
+import { useEffect, useMemo, useRef } from 'react';
+import { Map, type MapRef } from 'react-map-gl/maplibre';
+
+import type { RiskRulesDTO } from '@/api/types';
+import { useHeatmap } from '@/hooks/useTripQueries';
+import { boundsOf } from '@/lib/geo';
+import { renderFrames } from '@/lib/heatmap';
+import { livePoint, type TimelineRange } from '@/lib/timeline';
+import type { RouteView, TripView } from '@/mappers/tripMapper';
+import { useMapUiStore } from '@/state/mapUiStore';
+import { useTimelineStore } from '@/state/timelineStore';
+
+import './maplibreSetup';
+
+import { CheckpointPopup } from './CheckpointPopup';
+import { DeckOverlay } from './DeckOverlay';
+import { buildLayers, type StaticLayerInput } from './layers';
+import { MapNote } from './MapNote';
+
+const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
+const US_VIEW = { longitude: -98.5, latitude: 38.5, zoom: 3.6 };
+const FIT_PADDING = { top: 48, bottom: 64, left: 48, right: 48 };
+
+interface MapViewProps {
+  trip: TripView | null;
+  activeRoute: RouteView | null;
+  rules: RiskRulesDTO;
+  range: TimelineRange | null;
+}
+
+export function MapView({ trip, activeRoute, rules, range }: MapViewProps) {
+  const mapRef = useRef<MapRef>(null);
+  const overlayRef = useRef<MapboxOverlay | null>(null);
+  const selectedCheckpoint = useMapUiStore((s) => s.selectedCheckpoint);
+  const showHeatmap = useMapUiStore((s) => s.showHeatmap);
+  const heatVariable = useMapUiStore((s) => s.heatVariable);
+  const selectCheckpoint = useMapUiStore((s) => s.selectCheckpoint);
+  const { data: heatmap = null } = useHeatmap(
+    trip?.id ?? null,
+    trip?.latestWeatherUpdateId ?? null,
+  );
+
+  // Pre-render all hourly frames once per heatmap/variable (research.md R6).
+  const heatFrames = useMemo(
+    () => (heatmap && showHeatmap ? renderFrames(heatmap, heatVariable, rules) : null),
+    [heatmap, showHeatmap, heatVariable, rules],
+  );
+
+  const staticInput = useMemo<StaticLayerInput | null>(
+    () =>
+      trip && activeRoute
+        ? {
+            trip,
+            activeRoute,
+            rules,
+            selectedCheckpoint,
+            onPickCheckpoint: selectCheckpoint,
+            heatmap,
+            heatFrames,
+          }
+        : null,
+    [trip, activeRoute, rules, selectedCheckpoint, selectCheckpoint, heatmap, heatFrames],
+  );
+
+  // Time-dependent layers are pushed straight to deck.gl on every timeline change.
+  useEffect(() => {
+    const draw = () => {
+      const overlay = overlayRef.current;
+      if (!overlay) return;
+      if (!staticInput || !range) {
+        overlay.setProps({ layers: [] });
+        return;
+      }
+      const { selectedMs, nowMs } = useTimelineStore.getState();
+      const timeMs = selectedMs ?? livePoint(range, nowMs);
+      overlay.setProps({
+        layers: buildLayers(staticInput, { timeMs, isLive: selectedMs === null }),
+      });
+    };
+    draw();
+    return useTimelineStore.subscribe(draw);
+  }, [staticInput, range]);
+
+  useEffect(() => {
+    if (!trip) return;
+    const [sw, ne] = boundsOf(trip.routes.map((r) => r.path));
+    mapRef.current?.fitBounds([sw, ne], { padding: FIT_PADDING, duration: 800 });
+  }, [trip]);
+
+  const popupCheckpoint =
+    activeRoute && selectedCheckpoint !== null
+      ? activeRoute.checkpoints[selectedCheckpoint]
+      : undefined;
+
+  return (
+    <div className="relative aspect-[100/60] min-h-[360px] w-full overflow-hidden rounded-[14px] border border-line bg-[#141A21]">
+      <Map
+        ref={mapRef}
+        mapStyle={MAP_STYLE}
+        initialViewState={US_VIEW}
+        attributionControl={{ compact: true }}
+        style={{ position: 'absolute', inset: 0 }}
+      >
+        <DeckOverlay overlayRef={overlayRef} />
+        {popupCheckpoint && (
+          <CheckpointPopup
+            checkpoint={popupCheckpoint}
+            rules={rules}
+            onClose={() => selectCheckpoint(null)}
+          />
+        )}
+      </Map>
+      {range ? (
+        <MapNote range={range} heatmap={heatmap} showHeatmap={showHeatmap} />
+      ) : (
+        <div className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-1.5rem)] rounded-lg bg-bg/85 px-2.5 py-2 text-xs text-soft">
+          Plan a trip to see routes, checkpoints and the weather heatmap.
+        </div>
+      )}
+    </div>
+  );
+}

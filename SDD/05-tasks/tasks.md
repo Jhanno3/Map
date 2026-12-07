@@ -65,6 +65,11 @@ All of this is pure Python with no Django imports. Every module is test-first.
 
 ---
 
+> **Note (2026-12-07): UI built early from the Claude Design** (`design/README.md`). The frontend of
+> US1–US3 (T044–T050, T051–T056, T063–T071) already exists and runs on sample data in the contract
+> shape (`frontend/src/api/mock`). Those tasks stay open until they are connected to the real
+> backend: then only `frontend/src/api/*` changes (set `VITE_USE_MOCK_API=false`).
+
 ## Phase 3 — User Story 1: Plan a trip and get the safest route (P1) 🎯 MVP
 
 **Goal**: `POST /trips` returns 3 evaluated routes + a recommendation, and the UI shows them as a list (the map comes in US2).

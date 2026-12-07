@@ -1,13 +1,34 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { App } from '@/App';
 
-describe('App', () => {
-  it('renders the planner page title', () => {
-    render(<App />);
+// MapLibre needs WebGL, which jsdom does not have.
+vi.mock('@/features/map/MapView', () => ({ MapView: () => <div data-testid="map" /> }));
 
-    expect(
-      screen.getByRole('heading', { name: 'Weather-Aware Truck Routing' }),
-    ).toBeInTheDocument();
+describe('App', () => {
+  it('plans the sample trip and shows routes, recommendation, timeline and checkpoints', async () => {
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Route planner' })).toBeInTheDocument();
+    expect(await screen.findByText('No trip yet')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Plan route' }));
+
+    expect(await screen.findByText('3 route options', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByText('RECOMMENDED')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Why route C' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Trip timeline')).toBeInTheDocument();
+    expect(screen.getByText(/Checkpoints · Route C/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByText('US-287 direct'));
+    expect(screen.getByText(/Checkpoints · Route A/)).toBeInTheDocument();
+  });
+
+  it('shows field errors instead of planning when the form is invalid', async () => {
+    render(<App />);
+    const origin = await screen.findByRole('combobox', { name: 'Origin' });
+    await userEvent.clear(origin);
+    await userEvent.click(screen.getByRole('button', { name: 'Plan route' }));
+    expect(screen.getByText('Choose an origin from the suggestions.')).toBeInTheDocument();
   });
 });

@@ -1,0 +1,79 @@
+import type { RiskRulesDTO } from '@/api/types';
+import { Panel } from '@/components/Panel';
+import { RiskTag } from '@/components/RiskTag';
+import { formatClock, formatDuration, formatMiles } from '@/lib/format';
+import { levelColor, levelName } from '@/lib/riskLevels';
+import type { RouteView } from '@/mappers/tripMapper';
+import { useMapUiStore } from '@/state/mapUiStore';
+
+export function CheckpointTable({ route, rules }: { route: RouteView; rules: RiskRulesDTO }) {
+  const selected = useMapUiStore((s) => s.selectedCheckpoint);
+  const select = useMapUiStore((s) => s.selectCheckpoint);
+
+  return (
+    <Panel className="overflow-hidden">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-3.5 py-3">
+        <h3 className="text-[13px] font-semibold">
+          Checkpoints · Route {route.letter} ({route.checkpoints.length})
+        </h3>
+        <span className="text-xs text-muted">
+          {formatMiles(route.totalMiles)} mi · {formatDuration(route.travelSeconds)} · Severe{' '}
+          {formatMiles(route.severeMiles)} mi · High {formatMiles(route.highMiles)} mi
+        </span>
+      </div>
+      <div className="max-h-[230px] overflow-auto">
+        <table className="w-full border-collapse font-mono text-[13px]">
+          <thead className="sticky top-0 bg-panel">
+            <tr className="text-left text-[11px] text-muted">
+              {[
+                'Mile',
+                'ETA',
+                'Wind mph',
+                'Gust mph',
+                'Rain in/hr',
+                'Snow in/hr',
+                'Risk',
+                'Reason',
+              ].map((h) => (
+                <th key={h} scope="col" className="px-2 py-2 font-medium first:pl-3.5">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {route.checkpoints.map((c) => (
+              <tr
+                key={c.index}
+                onClick={() => select(c.index)}
+                aria-selected={selected === c.index}
+                className={`cursor-pointer border-t border-grid hover:bg-raised ${
+                  selected === c.index ? 'bg-active' : ''
+                }`}
+              >
+                <td className="px-2 py-[7px] pl-3.5">{formatMiles(c.mile)}</td>
+                <td className="px-2">{formatClock(new Date(c.etaMs))}</td>
+                {c.weather ? (
+                  <>
+                    <td className="px-2">{Math.round(c.weather.wind_mph)}</td>
+                    <td className="px-2 text-muted">{Math.round(c.weather.gust_mph)}</td>
+                    <td className="px-2">{c.weather.rain_in_hr.toFixed(2)}</td>
+                    <td className="px-2">{c.weather.snow_in_hr.toFixed(1)}</td>
+                  </>
+                ) : (
+                  <td className="px-2 font-sans text-muted" colSpan={4}>
+                    no forecast yet
+                  </td>
+                )}
+                <td className="px-2">
+                  <RiskTag name={levelName(rules, c.level)} color={levelColor(rules, c.level)} />
+                </td>
+                <td className="px-2 font-sans text-muted">{c.reason || '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
+  );
+}

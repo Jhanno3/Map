@@ -10,6 +10,25 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  // MapLibre 6 is already an ES module and loads its worker relative to itself:
+  // pre-bundling would move it away from that worker file.
+  optimizeDeps: { exclude: ['maplibre-gl'] },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Map libraries change rarely: separate chunks stay cached between deploys.
+        codeSplitting: {
+          groups: [
+            { name: 'maplibre', test: /node_modules[/\\]maplibre-gl/ },
+            { name: 'deckgl', test: /node_modules[/\\]@(deck|luma|loaders|math)\.gl/ },
+            { name: 'react', test: /node_modules[/\\](react|react-dom|scheduler)[/\\]/ },
+          ],
+        },
+      },
+    },
+    // maplibre-gl ships prebuilt (~1.1 MB); it loads in parallel and is cached.
+    chunkSizeWarningLimit: 1200,
+  },
   test: {
     globals: true,
     environment: 'jsdom',
