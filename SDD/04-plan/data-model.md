@@ -91,8 +91,10 @@ All ids are UUIDs and all times are `timestamptz` (UTC). The entities contain no
 | status | varchar(10) | `planned` / `driving` / `paused` / `blocked` / `completed`, indexed |
 | selected_route | FK → RouteOptionEntity, null | |
 | recommended_route | FK → RouteOptionEntity, null | |
-| recommendation_criterion | varchar(20), null | |
+| recommendation_criterion | varchar(20) | empty = none |
 | recommendation_blocked | boolean | |
+| recommendation_explanation, recommendation_advice | text | the recommendation text as shown (advice empty unless blocked) |
+| route_notice | text | why fewer than 3 routes were found; empty otherwise |
 | schedule_knots | jsonb | `[[iso_time, meters], ...]` |
 | progress_meters | double | last known distance along the selected route |
 | anchor_lat, anchor_lon, anchor_since | double / timestamptz, null | auto-pause anchor |
@@ -107,12 +109,14 @@ All ids are UUIDs and all times are `timestamptz` (UTC). The entities contain no
 | generation | smallint | 0 = initial plan; n = alternatives offered at the n-th resume |
 | label | varchar(40) | for example "Route A · via I-80" |
 | geometry | text | polyline6 |
-| profile | jsonb | `{cum_seconds: [], cum_meters: []}` (thinned) |
+| position | smallint | order inside its generation |
+| profile | jsonb | `{cum_seconds: [], cum_meters: [], line: [[lat, lon], ...]}` (thinned to ≤ 1,500 points) |
 | interval_miles | smallint | 10 / 25 / 50 |
 | total_miles, travel_seconds | double | |
 | severe_miles, high_miles, no_travel_miles, unknown_miles | double | |
 | average_risk | double, null | |
 | eligible | boolean | |
+| rank | smallint, null | 1..n among eligible routes of generation 0 |
 
 ### `CheckpointEntity`  (`trips_checkpoint`)
 | Field | Type | Notes |
@@ -125,8 +129,10 @@ All ids are UUIDs and all times are `timestamptz` (UTC). The entities contain no
 | eta | timestamptz | |
 | weather_update | FK → WeatherUpdateEntity, null | which update produced the values |
 | wind_mph, gust_mph, rain_in_hr, snow_in_hr | double, null | null = no forecast yet |
-| wind_level, rain_level, snow_level, level | smallint, null | 1–5 |
+| valid_hour | timestamptz, null | the forecast hour used |
+| wind_level, rain_level, snow_level, load_level, level | smallint, null | 1–5 |
 | factors | varchar(40) | for example `wind,load` |
+| reason | varchar(200) | the human reason text |
 
 ### `WeatherUpdateEntity`  (`trips_weather_update`)
 | Field | Type | Notes |

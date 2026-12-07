@@ -58,4 +58,10 @@ describe('mapTrip', () => {
     expect(blocked.latestWeatherUpdateId).toBeNull();
     expect(blocked.routes[0]!.name).toBe('Plain label');
   });
+
+  it("keeps the server's notice about fewer routes", () => {
+    expect(trip.routeNotice).toBeNull();
+    const notice = 'Only 2 distinct routes were found between these places.';
+    expect(mapTrip({ ...tripDto, route_notice: notice }).routeNotice).toBe(notice);
+  });
 });

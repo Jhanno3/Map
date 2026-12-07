@@ -119,7 +119,8 @@ Every command body includes `observed_at` and, where it matters, `position`. Eve
   "weather_updates": [ { "id": "uuid", "issued_at": "...", "horizon_end": "...", "reason": "plan" } ],
   "forecast_limit": { "at": "...", "mile": 1240.5 },     // FR-025h
   "changed_checkpoints": [ "route_id:index" ],           // risk changed in the last update (FR-025j)
-  "events": []
+  "events": [],
+  "route_notice": null                      // why fewer than 3 routes were found (spec edge case), else null
 }
 ```
 

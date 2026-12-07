@@ -1,12 +1,12 @@
 name: CI
 
-# Feature branches are checked by their pull request (one run per push, on the merge result).
-# main and dev are checked again after each merge.
+# Feature branches are checked by their pull request into main (one run per push, on the merge result).
+# main is checked again after each merge.
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
   pull_request:
-    branches: [main, dev]
+    branches: [main]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -30,7 +30,8 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://postgres:postgres@localhost:5432/truck
+      # The tests run on this PostgreSQL service (locally they default to SQLite).
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/truck
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -78,8 +79,8 @@ jobs:
   sonarcloud:
     name: SonarCloud (quality gate)
     needs: [backend, frontend]
-    # SonarCloud's free plan analyses only the main branch and pull requests;
-    # a push to dev is a non-main branch and its quality gate cannot be read.
+    # SonarCloud's free plan analyses only the main branch and pull requests,
+    # so other branches are never scanned on push.
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:

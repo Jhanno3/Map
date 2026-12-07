@@ -1,4 +1,4 @@
-"""Domain errors. Pure Python: controllers map them to HTTP codes (contracts/api.md)."""
+"""Domain errors, shared by every layer. Controllers map them to HTTP codes (contracts/api.md)."""
 
 
 class DomainError(Exception):
@@ -7,3 +7,26 @@ class DomainError(Exception):
 
 class InvalidTransition(DomainError):
     """A trip status change that the lifecycle does not allow (HTTP 409 `invalid_transition`)."""
+
+
+class TripNotFound(DomainError):
+    """No trip has the requested id (HTTP 404 `not_found`)."""
+
+
+class NoRoute(DomainError):
+    """The routing provider found no drivable route between the places (HTTP 422 `no_route`)."""
+
+
+class LocationNotFound(DomainError):
+    """Geocoding found nothing for the text (HTTP 422 `location_not_found`)."""
+
+
+class ProviderError(DomainError):
+    """A routing, geocoding or weather provider failed (HTTP 502 `provider_unavailable`).
+
+    The app never replaces the missing data with invented values.
+    """
+
+    def __init__(self, provider: str, message: str) -> None:
+        super().__init__(message)
+        self.provider = provider

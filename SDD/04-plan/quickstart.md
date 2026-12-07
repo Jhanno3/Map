@@ -17,6 +17,7 @@ cd backend
 python -m venv .venv && source .venv/Scripts/activate   # Windows Git Bash
 pip install -e ".[dev]"
 cp .env.example .env    # set MAPBOX_TOKEN, DATABASE_URL=postgres://postgres:postgres@localhost:5432/truck
+                        # tests ignore DATABASE_URL: they use in-memory SQLite, or TEST_DATABASE_URL if set (CI)
 python manage.py migrate
 python manage.py createcachetable
 python manage.py runserver            # http://localhost:8000/api/v1/

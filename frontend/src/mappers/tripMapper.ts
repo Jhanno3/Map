@@ -86,6 +86,8 @@ export interface TripView {
   forecastLimitMs: number;
   forecastLimitMile: number;
   latestWeatherUpdateId: string | null;
+  /** The server's explanation when fewer than 3 routes exist. */
+  routeNotice: string | null;
 }
 
 const shortLabel = (label: string) => label.split(',')[0] ?? label;
@@ -192,5 +194,6 @@ export function mapTrip(dto: TripDTO): TripView {
     forecastLimitMs: Date.parse(dto.forecast_limit.at),
     forecastLimitMile: dto.forecast_limit.mile,
     latestWeatherUpdateId: updates.length > 0 ? updates[updates.length - 1]!.id : null,
+    routeNotice: dto.route_notice ?? null,
   };
 }
