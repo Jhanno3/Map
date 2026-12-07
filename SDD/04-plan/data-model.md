@@ -50,11 +50,11 @@ Trip                      id, origin, destination, departure_at, load_lb, clock_
 | Module | Function | Spec |
 |---|---|---|
 | `risk/thresholds.py` | `THRESHOLDS`: the one declarative table (level bounds per factor, with inclusive/exclusive flags) | FR-011 |
-| `risk/classifier.py` | `classify(weather, load_lb) -> RiskAssessment` | FR-011–FR-014 |
+| `risk/classifier.py` | `classify(weather, load_lb) -> RiskAssessment` (a Low result has no factors and an empty reason) | FR-011–FR-014 |
 | `sampling.py` | `choose_interval(shortest_route_miles) -> 10/25/50` · `sample_checkpoints(profile, interval) -> list[(mile, point)]` | FR-006, FR-007 |
 | `progress.py` | `meters_at_time(schedule, t)` · `time_at_meters(schedule, m)` · `point_at_meters(profile, m)` · `build_schedule(profile, start_at, pauses, from_meters)` | FR-008, FR-025c, FR-031 |
-| `scoring.py` | `summarize(route) -> RouteSummary` (worse-of-two-ends rule, distance-weighted average) | FR-015, FR-016, FR-019 |
-| `ranking.py` | `recommend(routes) -> Recommendation` (No Travel block + 4-step order + deciding criterion) | FR-017, FR-018, FR-020 |
+| `scoring.py` | `build_segments(checkpoints)` · `summarize(checkpoints, travel_seconds) -> RouteSummary` (worse-of-two-ends rule; when only one end has a forecast the stretch takes that end's level, so a known risk is never dropped; distance-weighted average) | FR-015, FR-016, FR-019 |
+| `ranking.py` | `recommend(routes) -> Recommendation` (No Travel block + 4-step order + deciding criterion; a route with no forecast at all sorts after known averages; full ties keep input order) | FR-017, FR-018, FR-020 |
 | `stationary.py` | `observe(anchor, point, at) -> (new_anchor, AutoPause | AutoResume | None)` | FR-029, FR-030 |
 | `lifecycle.py` | Trip status transitions (allowed moves, and errors for invalid ones) | FR-026–FR-033 |
 | `geo.py` | `haversine_miles`, `perpendicular_offset`, `overlap_ratio`, `douglas_peucker` | R1, R5 |

@@ -1,0 +1,73 @@
+{
+  "_doc": "Shared by backend/trips/tests/domain/test_progress.py and frontend/src/lib/progress.test.ts (research.md R5). Times are seconds after `base`; distances are meters.",
+  "base": "2026-12-08T12:00:00Z",
+  "profile": {
+    "cum_seconds": [0, 3600, 7200],
+    "cum_meters": [0, 100000, 160000],
+    "line": [[40.0, -100.0], [40.0, -99.0], [40.0, -98.4]]
+  },
+  "build_schedule": [
+    {
+      "name": "continuous driving",
+      "from_meters": 0,
+      "pauses": [],
+      "knots": [[0, 0], [3600, 100000], [7200, 160000]]
+    },
+    {
+      "name": "start part-way along the route",
+      "from_meters": 50000,
+      "pauses": [],
+      "knots": [[0, 50000], [1800, 100000], [5400, 160000]]
+    },
+    {
+      "name": "one pause is a flat part",
+      "from_meters": 0,
+      "pauses": [[1800, 2700]],
+      "knots": [[0, 0], [1800, 50000], [2700, 50000], [4500, 100000], [8100, 160000]]
+    },
+    {
+      "name": "two pauses shift everything after them",
+      "from_meters": 0,
+      "pauses": [[6300, 6600], [1800, 2700]],
+      "knots": [[0, 0], [1800, 50000], [2700, 50000], [4500, 100000], [6300, 130000], [6600, 130000], [8400, 160000]]
+    },
+    {
+      "name": "a pause that began before the start only counts from the start",
+      "from_meters": 0,
+      "pauses": [[-600, 600]],
+      "knots": [[0, 0], [600, 0], [4200, 100000], [7800, 160000]]
+    },
+    {
+      "name": "a pause after arrival changes nothing",
+      "from_meters": 0,
+      "pauses": [[9000, 9600]],
+      "knots": [[0, 0], [3600, 100000], [7200, 160000]]
+    }
+  ],
+  "knots": [[0, 0], [1800, 50000], [2700, 50000], [4500, 100000], [8100, 160000]],
+  "meters_at_time": [
+    [-60, 0],
+    [0, 0],
+    [900, 25000],
+    [2000, 50000],
+    [3600, 75000],
+    [8100, 160000],
+    [9000, 160000]
+  ],
+  "time_at_meters": [
+    [-5, 0],
+    [0, 0],
+    [25000, 900],
+    [50000, 1800],
+    [75000, 3600],
+    [160000, 8100],
+    [200000, 8100]
+  ],
+  "point_at_meters": [
+    [-10, [40.0, -100.0]],
+    [0, [40.0, -100.0]],
+    [50000, [40.0, -99.5]],
+    [130000, [40.0, -98.7]],
+    [999999, [40.0, -98.4]]
+  ]
+}
