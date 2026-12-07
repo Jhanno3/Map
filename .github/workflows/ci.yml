@@ -78,6 +78,9 @@ jobs:
   sonarcloud:
     name: SonarCloud (quality gate)
     needs: [backend, frontend]
+    # SonarCloud's free plan analyses only the main branch and pull requests;
+    # a push to dev is a non-main branch and its quality gate cannot be read.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
