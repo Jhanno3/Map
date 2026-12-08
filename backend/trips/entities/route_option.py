@@ -10,6 +10,9 @@ class RouteOptionEntity(models.Model):
     trip = models.ForeignKey("trips.TripEntity", on_delete=models.CASCADE, related_name="routes")
     generation = models.SmallIntegerField(default=0)
     position = models.SmallIntegerField(default=0)  # order inside its generation
+    # True = an alternative offered at a resume and not chosen (yet); False = one of the trip's
+    # routes (the initial ones, and any alternative the driver switched to).
+    offered = models.BooleanField(default=False)
     label = models.CharField(max_length=120)
     geometry = models.TextField()  # polyline6
     profile = models.JSONField()  # {cum_seconds: [], cum_meters: [], line: [[lat, lon], ...]}

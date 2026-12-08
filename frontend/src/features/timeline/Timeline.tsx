@@ -15,6 +15,8 @@ interface TimelineProps {
   range: TimelineRange;
   forecastLimitMs: number;
   forecastLimitMile: number;
+  /** pauses of the trip; an open one runs up to now (FR-036) */
+  pauses?: { startMs: number; endMs: number | null; trigger: 'manual' | 'auto' }[];
 }
 
 const pct = (f: number) => `${(f * 100).toFixed(3)}%`;
@@ -24,7 +26,12 @@ const HOUR_MS = 3_600_000;
  * Whole-trip timeline (spec US3): grey = time gone, blue = future with forecast,
  * hatched = no forecast yet. Dragging away from live shows the shadow truck on the map.
  */
-export function Timeline({ range, forecastLimitMs, forecastLimitMile }: TimelineProps) {
+export function Timeline({
+  range,
+  forecastLimitMs,
+  forecastLimitMile,
+  pauses = [],
+}: TimelineProps) {
   const nowMs = useTimelineStore((s) => s.nowMs);
   const selectedMs = useTimelineStore((s) => s.selectedMs);
   const playing = useTimelineStore((s) => s.playing);
@@ -85,6 +92,19 @@ export function Timeline({ range, forecastLimitMs, forecastLimitMile }: Timeline
               className="hatched absolute inset-y-0"
               style={{ left: pct(parts.forecast), right: 0 }}
             />
+            {pauses.map((p) => {
+              const from = fractionOf(range, p.startMs);
+              const to = fractionOf(range, p.endMs ?? nowMs);
+              return (
+                <span
+                  key={p.startMs}
+                  data-part="pause"
+                  title={`${p.trigger === 'auto' ? 'Auto' : 'Manual'} pause from ${formatClock(new Date(p.startMs))}`}
+                  className="absolute inset-y-0 bg-[#F3C969]/80"
+                  style={{ left: pct(from), width: pct(Math.max(to - from, 0.004)) }}
+                />
+              );
+            })}
           </div>
           <span
             aria-hidden="true"

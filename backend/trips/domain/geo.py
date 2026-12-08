@@ -57,6 +57,28 @@ def _segment_distance(p: _XY, a: _XY, b: _XY) -> float:
     return math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy))
 
 
+def nearest_on_line(line: Sequence[GeoPoint], point: GeoPoint) -> tuple[int, float, float]:
+    """The closest place on `line` to `point`: (segment start index, 0..1 along it, miles away)."""
+    if len(line) < 2:
+        raise ValueError("A line needs at least 2 points.")
+    plane = _Plane(point.lat)
+    p = plane.to_xy(point)
+    best = (0, 0.0, math.inf)
+    for i, (a_pt, b_pt) in enumerate(itertools.pairwise(line)):
+        a, b = plane.to_xy(a_pt), plane.to_xy(b_pt)
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        length_sq = dx * dx + dy * dy
+        t = (
+            0.0
+            if length_sq == 0
+            else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length_sq))
+        )
+        d = math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy))
+        if d < best[2]:
+            best = (i, t, d)
+    return best
+
+
 def perpendicular_offset(a: GeoPoint, b: GeoPoint, ratio: float) -> GeoPoint:
     """The midpoint of a→b moved sideways by `ratio` times the straight-line distance.
 

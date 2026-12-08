@@ -72,7 +72,10 @@ def to_trip_dto(trip: Trip, events: Sequence[str] = ()) -> TripResponseDTO:
         progress_miles=round(trip.progress_meters / METERS_PER_MILE, 2),
         truck_position=PointDTO(lat=position.lat, lon=position.lon),
         routes=tuple(_route(r, trip.recommendation) for r in trip.routes),
-        alternatives=tuple(_route(r, None) for r in trip.alternatives_offered),
+        alternatives=tuple(
+            _route(r, _alternatives_rec(trip.alternatives_ranking))
+            for r in trip.alternatives_offered
+        ),
         recommendation=_recommendation(trip.recommendation),
         schedule=ScheduleDTO(
             knots=tuple((iso(k.at), round(k.meters, 1)) for k in trip.schedule.knots)
@@ -102,10 +105,15 @@ def to_trip_dto(trip: Trip, events: Sequence[str] = ()) -> TripResponseDTO:
             at=iso(latest.horizon_end) if latest else iso(trip.departure_at),
             mile=round(limit_meters / METERS_PER_MILE, 1),
         ),
-        changed_checkpoints=(),
+        changed_checkpoints=trip.changed_checkpoints,
         events=tuple(events),
         route_notice=trip.route_notice,
     )
+
+
+def _alternatives_rec(ranking: tuple[str, ...]) -> Recommendation:
+    """Only the ranking matters: it gives each offered alternative its rank."""
+    return Recommendation(None, None, "", blocked=False, advice=None, ranking=ranking)
 
 
 def _recommendation(rec: Recommendation) -> RecommendationDTO:

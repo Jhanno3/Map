@@ -1,0 +1,89 @@
+import { Panel } from '@/components/Panel';
+import { Segmented } from '@/components/Segmented';
+import { simMotion } from '@/hooks/useLiveClock';
+import { drivenRoute } from '@/hooks/useTripCommands';
+import { formatClock } from '@/lib/format';
+import { METERS_PER_MILE } from '@/lib/geo';
+import { SIM_RATES, type SimRate } from '@/lib/simulator';
+import type { TripView } from '@/mappers/tripMapper';
+import { useSimulatorStore } from '@/state/simulatorStore';
+
+const RATE_LABELS: Record<SimRate, string> = { 1: '1×', 60: '1 min/s', 300: '5 min/s' };
+
+/**
+ * Simulated-position mode (FR-034): the trip clock's speed, "+1 h", and the truck, which can be
+ * parked (to show auto-pause after an hour) or dragged to any mile (T088).
+ */
+export function SimulatorPanel({ trip }: { trip: TripView }) {
+  const sim = useSimulatorStore((s) => (s.tripId === trip.id ? s.sim : null));
+  const { setRate, setFrozen, setParked, placeAt, advanceHour } = useSimulatorStore.getState();
+  const route = drivenRoute(trip);
+  if (!sim || !route) return null;
+  const totalMeters = route.cumMeters.at(-1) ?? 0;
+  const onRoad = trip.status !== 'planned';
+
+  return (
+    <Panel className="flex flex-col gap-3 px-4 py-3.5">
+      <div className="flex items-center justify-between">
+        <div role="heading" aria-level={2} className="text-[15px] font-semibold">
+          Simulator
+        </div>
+        <span className="font-mono text-[13px] text-soft" aria-label="Simulated time">
+          {formatClock(new Date(sim.simMs))}
+        </span>
+      </div>
+      <Segmented<SimRate>
+        label="Clock"
+        options={SIM_RATES.map((r) => ({ value: r, label: RATE_LABELS[r] }))}
+        value={sim.rate}
+        onChange={setRate}
+      />
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="h-9 cursor-pointer rounded-lg border border-line-3 px-3 text-[13px]"
+          onClick={() => setFrozen(!sim.frozen)}
+        >
+          {sim.frozen ? 'Run clock' : 'Stop clock'}
+        </button>
+        <button
+          type="button"
+          className="h-9 cursor-pointer rounded-lg border border-line-3 px-3 text-[13px]"
+          onClick={() => advanceHour(simMotion(trip, sim.parked))}
+        >
+          +1 h
+        </button>
+        {onRoad && (
+          <button
+            type="button"
+            aria-pressed={sim.parked}
+            className={`h-9 cursor-pointer rounded-lg border px-3 text-[13px] ${
+              sim.parked ? 'border-accent bg-accent text-bg' : 'border-line-3'
+            }`}
+            onClick={() => setParked(!sim.parked)}
+          >
+            {sim.parked ? 'Parked · drive on' : 'Park truck'}
+          </button>
+        )}
+      </div>
+      {onRoad && (
+        <label className="flex flex-col gap-1 text-xs text-muted">
+          Truck at mile {Math.round(sim.meters / METERS_PER_MILE)}
+          <input
+            type="range"
+            aria-label="Move the simulated truck"
+            min={0}
+            max={Math.round(totalMeters)}
+            step={METERS_PER_MILE}
+            value={Math.round(sim.meters)}
+            onChange={(e) => placeAt(e.currentTarget.valueAsNumber, totalMeters)}
+            className="accent-[#4FB3D9]"
+          />
+        </label>
+      )}
+      <p className="text-xs text-muted">
+        Park the truck and add 1 h to see auto-pause; drive on to resume it.
+      </p>
+    </Panel>
+  );
+}

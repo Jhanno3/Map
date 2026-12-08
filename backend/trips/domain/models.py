@@ -292,9 +292,13 @@ class Trip:
     pauses: tuple[PauseEvent, ...] = ()
     anchor: StationaryAnchor | None = None
     weather_updates: tuple[WeatherUpdate, ...] = ()
-    alternatives_offered: tuple[RouteOption, ...] = field(default=())
+    alternatives_offered: tuple[RouteOption, ...] = field(default=())  # best first (FR-032)
+    alternatives_ranking: tuple[str, ...] = ()  # eligible alternative ids, best first
     progress_meters: float = 0.0
     route_notice: str | None = None  # why fewer than 3 routes were found, if so
+    last_observed_at: datetime | None = None  # trip time only moves forward (R7)
+    changed_checkpoints: tuple[str, ...] = ()  # "route_id:index" whose level changed (FR-025j)
+    revision: int = 0  # bumped on each save; a stale copy cannot overwrite a newer one
 
     @property
     def interval_miles(self) -> int:

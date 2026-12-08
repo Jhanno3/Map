@@ -34,6 +34,8 @@ class TripEntity(models.Model):
     anchor_lon = models.FloatField(null=True)
     anchor_since = models.DateTimeField(null=True)
     last_observed_at = models.DateTimeField(null=True)
+    changed_checkpoints = models.JSONField(default=list)  # ["route_id:index", ...] (FR-025j)
+    revision = models.IntegerField(default=0)  # optimistic concurrency: +1 on every save
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

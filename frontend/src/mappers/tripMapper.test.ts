@@ -1,3 +1,4 @@
+import type { TripDTO } from '@/api/types';
 import { METERS_PER_MILE } from '@/lib/geo';
 import { mapTrip } from '@/mappers/tripMapper';
 import { tripDto } from '@/test/fixtures';
@@ -63,5 +64,62 @@ describe('mapTrip', () => {
     expect(trip.routeNotice).toBeNull();
     const notice = 'Only 2 distinct routes were found between these places.';
     expect(mapTrip({ ...tripDto, route_notice: notice }).routeNotice).toBe(notice);
+  });
+});
+
+describe('mapTrip on the road (US4)', () => {
+  const [a, b] = tripDto.routes;
+  const started: TripDTO = {
+    ...tripDto,
+    status: 'paused',
+    clock_mode: 'simulated',
+    selected_route_id: a!.id,
+    schedule: {
+      knots: [
+        ['2026-12-08T14:00:00Z', 0],
+        ['2026-12-08T20:00:00Z', 500_000],
+      ],
+    },
+    pauses: [
+      { started_at: '2026-12-08T15:00:00Z', ended_at: null, lat: 35, lon: -100, trigger: 'auto' },
+    ],
+    alternatives: [{ ...b!, id: 'alt-1', label: 'Alternative 1 · via US-287', generation: 1 }],
+    changed_checkpoints: [`${a!.id}:2`],
+    events: ['auto_paused'],
+  };
+  const view = mapTrip(started);
+
+  it('keeps the clock mode, the driven route, the events and the latest update time', () => {
+    expect(view.clockMode).toBe('simulated');
+    expect(view.selectedRouteId).toBe(a!.id);
+    expect(view.events).toEqual(['auto_paused']);
+    expect(view.latestIssuedMs).toBe(
+      Math.max(...tripDto.weather_updates.map((u) => Date.parse(u.issued_at))),
+    );
+  });
+
+  it('starts the timeline at the real start and ends it at the scheduled arrival', () => {
+    expect(view.startMs).toBe(Date.parse('2026-12-08T14:00:00Z'));
+    const driven = view.routes.find((r) => r.id === a!.id)!;
+    expect(driven.arrivalMs).toBe(Date.parse('2026-12-08T20:00:00Z'));
+  });
+
+  it('maps pauses with their trigger and position (FR-036)', () => {
+    expect(view.pauses).toEqual([
+      {
+        startMs: Date.parse('2026-12-08T15:00:00Z'),
+        endMs: null,
+        trigger: 'auto',
+        position: [-100, 35],
+      },
+    ]);
+  });
+
+  it('numbers the offered alternatives and flags changed checkpoints (FR-032, FR-025j)', () => {
+    expect(view.alternatives.map((r) => [r.letter, r.name, r.generation])).toEqual([
+      ['1', 'via US-287', 1],
+    ]);
+    const driven = view.routes.find((r) => r.id === a!.id)!;
+    expect(driven.checkpoints.filter((c) => c.changed).map((c) => c.index)).toEqual([2]);
   });
 });

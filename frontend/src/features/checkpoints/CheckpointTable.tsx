@@ -66,7 +66,17 @@ export function CheckpointTable({ route, rules }: { route: RouteView; rules: Ris
                   </td>
                 )}
                 <td className="px-2">
-                  <RiskTag name={levelName(rules, c.level)} color={levelColor(rules, c.level)} />
+                  <span className="inline-flex items-center gap-1.5">
+                    <RiskTag name={levelName(rules, c.level)} color={levelColor(rules, c.level)} />
+                    {c.changed && (
+                      <span
+                        className="rounded border border-text/60 px-1 font-sans text-[10px] font-semibold tracking-wide text-text"
+                        title="Its risk level changed in the latest weather update"
+                      >
+                        CHANGED
+                      </span>
+                    )}
+                  </span>
                 </td>
                 <td className="px-2 font-sans text-muted">{c.reason || '—'}</td>
               </tr>

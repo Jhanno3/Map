@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import logging
 import uuid
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import timedelta
 
-from trips.domain.errors import ProviderError, TripNotFound
-from trips.domain.heatmap import HeatmapGrid
+from trips.domain.errors import TripNotFound
 from trips.domain.models import (
     ClockMode,
     GeoPoint,
@@ -23,14 +21,12 @@ from trips.domain.progress import build_schedule
 from trips.dtos.requests import PlaceRequest, PlanTripRequest
 from trips.dtos.responses import TripResponseDTO
 from trips.mappers.trip_dto_mapper import to_trip_dto
-from trips.services.heatmap_service import HeatmapService
+from trips.services.heatmap_service import HeatmapService, heatmap_or_none
 from trips.services.ports import Clock, HeatmapRepository, TripRepository
 from trips.services.route_planner import RoutePlanner
 from trips.services.trip_evaluator import TripEvaluator
 
 FORECAST_HORIZON = timedelta(hours=48)
-
-logger = logging.getLogger(__name__)
 
 
 def _location(place: PlaceRequest) -> Location:
@@ -77,7 +73,7 @@ class PlanTrip:
             evaluated = self._evaluator.evaluate(
                 planned.candidates, request.departure_at, request.load_lb, update
             )
-            heatmap = _heatmap_or_none(heatmap_job)
+            heatmap = heatmap_or_none(heatmap_job)
         trip = Trip(
             id=str(uuid.uuid4()),
             origin=origin,
@@ -98,14 +94,6 @@ class PlanTrip:
         if heatmap is not None:
             self._heatmaps.save(heatmap)
         return to_trip_dto(trip)
-
-
-def _heatmap_or_none(job: Future[HeatmapGrid]) -> HeatmapGrid | None:
-    try:
-        return job.result()
-    except ProviderError as error:
-        logger.warning("Trip planned without a heatmap: %s", error)
-        return None
 
 
 class GetTrip:

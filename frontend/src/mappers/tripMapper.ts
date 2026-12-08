@@ -3,12 +3,14 @@ import polyline from '@mapbox/polyline';
 
 import type {
   CheckpointDTO,
+  ClockMode,
   DecidingCriterion,
   RecommendationDTO,
   RiskFactor,
   RiskLevelValue,
   RouteOptionDTO,
   TripDTO,
+  TripEvent,
   TripStatus,
   WeatherDTO,
 } from '@/api/types';
@@ -27,6 +29,16 @@ export interface CheckpointView {
   level: RiskLevelValue | null;
   factors: RiskFactor[];
   reason: string;
+  /** its risk level changed in the latest weather update (FR-025j) */
+  changed: boolean;
+}
+
+export interface PauseView {
+  startMs: number;
+  /** null = still paused */
+  endMs: number | null;
+  trigger: 'manual' | 'auto';
+  position: LngLat;
 }
 
 export interface SegmentView {
@@ -38,6 +50,8 @@ export interface SegmentView {
 
 export interface RouteView {
   id: string;
+  /** 0 = planned at the start; n = offered at the n-th resume (FR-032) */
+  generation: number;
   letter: string;
   name: string;
   color: string;
@@ -72,6 +86,17 @@ export interface RecommendationView {
 export interface TripView {
   id: string;
   status: TripStatus;
+  clockMode: ClockMode;
+  /** the route being driven once started; null while planned */
+  selectedRouteId: string | null;
+  /** first point of the schedule: the planned departure, then the real start */
+  startMs: number;
+  pauses: PauseView[];
+  /** routes offered after a resume, best first (FR-032); empty when none are pending */
+  alternatives: RouteView[];
+  /** what the latest command made happen */
+  events: TripEvent[];
+  latestIssuedMs: number | null;
   originLabel: string;
   destinationLabel: string;
   origin: LngLat;
@@ -97,7 +122,7 @@ const shortLabel = (label: string) => label.split(',')[0] ?? label;
 /** "Route A · US-287 direct" -> "US-287 direct" */
 const routeName = (label: string) => label.split('·').slice(1).join('·').trim() || label;
 
-function mapCheckpoint(c: CheckpointDTO): CheckpointView {
+function mapCheckpoint(c: CheckpointDTO, changed: boolean): CheckpointView {
   return {
     index: c.index,
     mile: c.mile,
@@ -107,6 +132,7 @@ function mapCheckpoint(c: CheckpointDTO): CheckpointView {
     level: c.level,
     factors: c.factors,
     reason: c.reason,
+    changed,
   };
 }
 
@@ -116,22 +142,29 @@ function mapRoute(
   departureMs: number,
   recommendedId: string | null,
   scheduled: { routeId: string; knots: Knot[] },
+  changed: ReadonlySet<string>,
+  letter = String.fromCharCode(65 + index),
 ): RouteView {
   const path = polyline.decode(dto.geometry, 6).map(([lat, lon]) => [lon, lat] as LngLat);
   // Scale the line to the profile's distance so the schedule (time -> meters) ends exactly on it.
   const totalMeters = dto.profile.cum_meters.at(-1) ?? dto.summary.total_miles * METERS_PER_MILE;
   const cumMeters = cumulativeMeters(path, totalMeters);
   const s = dto.summary;
+  const knots =
+    dto.id === scheduled.routeId && scheduled.knots.length > 0
+      ? scheduled.knots
+      : knotsFromProfile(departureMs, dto.profile.cum_seconds, dto.profile.cum_meters);
   return {
     id: dto.id,
-    letter: String.fromCharCode(65 + index),
+    generation: dto.generation,
+    letter,
     name: routeName(dto.label),
     color: ROUTE_COLORS[index % ROUTE_COLORS.length]!,
     path,
     cumMeters,
     totalMiles: s.total_miles,
     travelSeconds: s.travel_seconds,
-    arrivalMs: departureMs + s.travel_seconds * 1000,
+    arrivalMs: knots.at(-1)?.t ?? departureMs + s.travel_seconds * 1000,
     severeMiles: s.severe_miles,
     highMiles: s.high_miles,
     noTravelMiles: s.no_travel_miles,
@@ -151,11 +184,8 @@ function mapRoute(
         seg.to_mile * METERS_PER_MILE,
       ),
     })),
-    checkpoints: dto.checkpoints.map(mapCheckpoint),
-    knots:
-      dto.id === scheduled.routeId
-        ? scheduled.knots
-        : knotsFromProfile(departureMs, dto.profile.cum_seconds, dto.profile.cum_meters),
+    checkpoints: dto.checkpoints.map((c) => mapCheckpoint(c, changed.has(`${dto.id}:${c.index}`))),
+    knots,
   };
 }
 
@@ -177,11 +207,30 @@ export function mapTrip(dto: TripDTO): TripView {
     routeId: dto.selected_route_id ?? recommendedId ?? '',
     knots: dto.schedule.knots.map(([t, m]) => ({ t: Date.parse(t), m })),
   };
-  const routes = dto.routes.map((r, i) => mapRoute(r, i, departureMs, recommendedId, scheduled));
+  const changed = new Set(dto.changed_checkpoints);
+  const routes = dto.routes.map((r, i) =>
+    mapRoute(r, i, departureMs, recommendedId, scheduled, changed),
+  );
+  const alternatives = dto.alternatives.map((r, i) =>
+    mapRoute(r, routes.length + i, departureMs, null, scheduled, changed, String(i + 1)),
+  );
   const updates = dto.weather_updates;
+  const issued = updates.map((u) => Date.parse(u.issued_at));
   return {
     id: dto.id,
     status: dto.status,
+    clockMode: dto.clock_mode,
+    selectedRouteId: dto.selected_route_id,
+    startMs: scheduled.knots[0]?.t ?? departureMs,
+    pauses: dto.pauses.map((p) => ({
+      startMs: Date.parse(p.started_at),
+      endMs: p.ended_at ? Date.parse(p.ended_at) : null,
+      trigger: p.trigger,
+      position: [p.lon, p.lat],
+    })),
+    alternatives,
+    events: dto.events,
+    latestIssuedMs: issued.length > 0 ? Math.max(...issued) : null,
     originLabel: shortLabel(dto.origin.label),
     destinationLabel: shortLabel(dto.destination.label),
     origin: [dto.origin.lon, dto.origin.lat],

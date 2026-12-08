@@ -10,7 +10,8 @@ from bisect import bisect_left, bisect_right
 from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta
 
-from trips.domain.geo import douglas_peucker
+from trips.domain.errors import DomainError
+from trips.domain.geo import douglas_peucker, nearest_on_line
 from trips.domain.models import GeoPoint, Knot, PauseWindow, ProgressProfile, Schedule
 
 
@@ -129,4 +130,61 @@ def thin_profile(profile: ProgressProfile, max_points: int = 1500) -> ProgressPr
         cum_seconds=tuple(profile.cum_seconds[i] for i in chosen),
         cum_meters=tuple(profile.cum_meters[i] for i in chosen),
         line=tuple(profile.line[i] for i in chosen),
+    )
+
+
+def meters_near(profile: ProgressProfile, point: GeoPoint) -> tuple[float, float]:
+    """Where a position sits along the route: (meters from the start, miles off the line)."""
+    i, t, off = nearest_on_line(profile.line, point)
+    m = profile.cum_meters
+    return m[i] + t * (m[i + 1] - m[i]), off
+
+
+def continue_schedule(
+    previous: Schedule,
+    profile: ProgressProfile,
+    stopped_at: datetime,
+    meters: float,
+    resume_at: datetime,
+) -> Schedule:
+    """The trip as it went until the truck stopped at `meters`, held until `resume_at`, then the
+    rest of `profile` driven from there (FR-031). History keeps its own times, so the timeline still
+    shows where the truck was expected before the stop.
+    """
+    if resume_at < stopped_at:
+        raise DomainError("A trip cannot resume before it stopped.")
+    meters = min(max(meters, 0.0), profile.total_meters)
+    history = [k for k in previous.knots if k.at < stopped_at and k.meters < meters]
+    held = [Knot(stopped_at, meters)] if stopped_at < resume_at else []
+    rest = build_schedule(profile, resume_at, [], from_meters=meters)
+    return Schedule((*history, *held, *rest.knots))
+
+
+def splice_profile(
+    base: ProgressProfile, at_meters: float, branch: ProgressProfile
+) -> ProgressProfile:
+    """`base` up to `at_meters`, then `branch` (which starts there): one origin-to-destination
+    profile, so an alternative offered mid-trip keeps the road already driven (FR-032).
+    """
+    if at_meters <= 0:
+        return branch
+    at_meters = min(at_meters, base.total_meters)
+    head = [i for i, m in enumerate(base.cum_meters) if m < at_meters]
+    cut_seconds = seconds_at_meters(base, at_meters)
+    return ProgressProfile(
+        cum_seconds=(
+            *(base.cum_seconds[i] for i in head),
+            cut_seconds,
+            *(cut_seconds + s for s in branch.cum_seconds[1:]),
+        ),
+        cum_meters=(
+            *(base.cum_meters[i] for i in head),
+            at_meters,
+            *(at_meters + m for m in branch.cum_meters[1:]),
+        ),
+        line=(
+            *(base.line[i] for i in head),
+            point_at_meters(base, at_meters),
+            *branch.line[1:],
+        ),
     )

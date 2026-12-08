@@ -7,6 +7,11 @@ export type ClockMode = 'live' | 'simulated';
 export type DecidingCriterion =
   'only_eligible' | 'severe_miles' | 'high_miles' | 'average_risk' | 'travel_time';
 export type HeatVariable = 'risk' | 'wind' | 'rain' | 'snow';
+/** What a lifecycle command made happen (contracts/api.md `events`). */
+export type TripEvent =
+  'auto_paused' | 'auto_resumed' | 'completed' | 'blocked' | 'alternatives_offered';
+export type TripCommand =
+  'start' | 'positions' | 'pause' | 'resume' | 'check-again' | 'select-route' | 'refresh';
 
 export interface LocationDTO {
   label: string;
@@ -107,9 +112,16 @@ export interface TripDTO {
   weather_updates: WeatherUpdateDTO[];
   forecast_limit: { at: string; mile: number };
   changed_checkpoints: string[];
-  events: string[];
+  events: TripEvent[];
   /** Why fewer than 3 routes were found, if so. */
   route_notice?: string | null;
+}
+
+/** Body of every lifecycle command; each endpoint needs only some of the optional fields. */
+export interface TripCommandBody {
+  observed_at: string;
+  position?: { lat: number; lon: number };
+  route_id?: string;
 }
 
 export interface PlanTripRequest {

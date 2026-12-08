@@ -86,6 +86,8 @@ def to_rows(trip: Trip) -> TripRows:
             "anchor_lat": anchor.point.lat if anchor else None,
             "anchor_lon": anchor.point.lon if anchor else None,
             "anchor_since": anchor.since if anchor else None,
+            "last_observed_at": trip.last_observed_at,
+            "changed_checkpoints": list(trip.changed_checkpoints),
         },
         selected_route_id=trip.selected_route_id,
         recommended_route_id=rec.route_id,
@@ -102,8 +104,9 @@ def to_rows(trip: Trip) -> TripRows:
     ]
     for position, route in enumerate(trip.routes):
         _add_route(rows, trip.id, route, position, rec.rank_of(route.id))
+    alternative_ranks = {rid: n for n, rid in enumerate(trip.alternatives_ranking, start=1)}
     for position, route in enumerate(trip.alternatives_offered):
-        _add_route(rows, trip.id, route, position, None)
+        _add_route(rows, trip.id, route, position, alternative_ranks.get(route.id), offered=True)
     rows.pauses = [
         PauseEventEntity(
             trip_id=trip.id,
@@ -119,7 +122,13 @@ def to_rows(trip: Trip) -> TripRows:
 
 
 def _add_route(
-    rows: TripRows, trip_id: str, route: RouteOption, position: int, rank: int | None
+    rows: TripRows,
+    trip_id: str,
+    route: RouteOption,
+    position: int,
+    rank: int | None,
+    *,
+    offered: bool = False,
 ) -> None:
     s = route.summary
     rows.routes.append(
@@ -128,6 +137,7 @@ def _add_route(
             trip_id=trip_id,
             generation=route.generation,
             position=position,
+            offered=offered,
             label=route.label,
             geometry=route.geometry,
             profile={
@@ -187,15 +197,14 @@ def from_rows(
     pauses: Iterable[PauseEventEntity],
 ) -> Trip:
     options = [(r, _route(r, checkpoints_by_route.get(str(r.id), []))) for r in routes]
-    initial = [option for row, option in options if row.generation == 0]
-    latest = max((row.generation for row, _ in options), default=0)
-    alternatives = [option for row, option in options if latest > 0 and row.generation == latest]
-    ranking = tuple(
-        str(row.id)
-        for row in sorted(
-            (r for r in routes if r.generation == 0 and r.rank), key=lambda r: r.rank or 0
-        )
-    )
+    own = [option for row, option in options if not row.offered]
+    alternatives = [option for row, option in options if row.offered]
+
+    def ranked(rows: Iterable[RouteOptionEntity]) -> tuple[str, ...]:
+        with_rank = sorted((r for r in rows if r.rank), key=lambda r: r.rank or 0)
+        return tuple(str(r.id) for r in with_rank)
+
+    ranking = ranked(r for r in routes if r.generation == 0 and not r.offered)
     anchor = (
         StationaryAnchor(GeoPoint(entity.anchor_lat, entity.anchor_lon), entity.anchor_since)
         if entity.anchor_lat is not None and entity.anchor_lon is not None and entity.anchor_since
@@ -211,7 +220,7 @@ def from_rows(
         load_lb=entity.load_lb,
         clock_mode=ClockMode(entity.clock_mode),
         status=TripStatus(entity.status),
-        routes=tuple(initial),
+        routes=tuple(own),
         recommendation=Recommendation(
             route_id=_str_or_none(entity.recommended_route_id),
             criterion=DecidingCriterion(entity.recommendation_criterion)
@@ -248,8 +257,12 @@ def from_rows(
             for u in updates
         ),
         alternatives_offered=tuple(alternatives),
+        alternatives_ranking=ranked(r for r in routes if r.offered),
         progress_meters=entity.progress_meters,
         route_notice=entity.route_notice or None,
+        last_observed_at=entity.last_observed_at,
+        changed_checkpoints=tuple(entity.changed_checkpoints),
+        revision=entity.revision,
     )
 
 

@@ -15,10 +15,13 @@ from datetime import datetime
 
 from trips.domain.forecast import forecast_window, sample_at
 from trips.domain.models import (
+    METERS_PER_MILE,
     Checkpoint,
+    ProgressProfile,
     Recommendation,
     RouteCandidate,
     RouteOption,
+    Schedule,
     WeatherUpdate,
 )
 from trips.domain.progress import build_schedule
@@ -57,7 +60,7 @@ class TripEvaluator:
         def evaluate_one(item: tuple[int, RouteCandidate]) -> RouteOption:
             index, candidate = item
             schedule = build_schedule(candidate.profile, departure_at, [])
-            checkpoints = self._with_weather(
+            checkpoints = self.weather_for(
                 build_checkpoints(candidate.profile, interval, schedule), load_lb, update
             )
             return RouteOption(
@@ -77,9 +80,33 @@ class TripEvaluator:
             routes=routes, recommendation=recommend(routes), interval_miles=interval
         )
 
-    def _with_weather(
+    def reevaluate(
+        self,
+        previous: RouteOption,
+        profile: ProgressProfile,
+        schedule: Schedule,
+        from_meters: float,
+        load_lb: int,
+        update: WeatherUpdate,
+    ) -> tuple[Checkpoint, ...]:
+        """Checkpoints of `profile` on `schedule`: those already passed stay as they were (the
+        driver went through them), the rest get new ETAs and the forecast of `update` (FR-031).
+
+        `profile` is `previous.profile`, or an alternative that shares its road up to
+        `from_meters`, so checkpoints before that point have the same index and place.
+        """
+        passed = {
+            c.index: c for c in previous.checkpoints if c.mile * METERS_PER_MILE < from_meters
+        }
+        fresh = build_checkpoints(profile, previous.interval_miles, schedule)
+        ahead = tuple(c for c in fresh if c.index not in passed)
+        weathered = self.weather_for(ahead, load_lb, update)
+        return tuple(sorted((*passed.values(), *weathered), key=lambda c: c.index))
+
+    def weather_for(
         self, checkpoints: tuple[Checkpoint, ...], load_lb: int, update: WeatherUpdate
     ) -> tuple[Checkpoint, ...]:
+        """The checkpoints with the forecast for their ETA hour, where `update` covers it."""
         covered = [c for c in checkpoints if c.eta <= update.horizon_end]
         window = forecast_window([c.eta for c in covered], update.horizon_end)
         if window is None:

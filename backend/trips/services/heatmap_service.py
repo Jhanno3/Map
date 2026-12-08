@@ -6,14 +6,28 @@ parallel, so a ~400-cell heatmap costs about as long as one request.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import timedelta
 
+from trips.domain.errors import ProviderError
 from trips.domain.heatmap import HOURS, HeatmapGrid, build_heatmap, frames_start_for
 from trips.domain.models import ForecastSeries, GeoPoint, WeatherUpdate
 from trips.domain.region import build_region
 from trips.services.ports import WeatherProvider
+
+logger = logging.getLogger(__name__)
+
+
+def heatmap_or_none(job: Future[HeatmapGrid]) -> HeatmapGrid | None:
+    """A heatmap is a bonus: a provider failure never fails the plan or update it belongs to."""
+    try:
+        return job.result()
+    except ProviderError as error:
+        logger.warning("Weather update saved without a heatmap: %s", error)
+        return None
+
 
 CHUNK_SIZE = 100  # Open-Meteo's locations per request
 

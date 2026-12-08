@@ -8,7 +8,12 @@ from typing import Any
 from django.utils import timezone
 from rest_framework import serializers
 
-from trips.dtos.requests import PlaceRequest, PlanTripRequest
+from trips.dtos.requests import (
+    PlaceRequest,
+    PlanTripRequest,
+    PositionRequest,
+    TripCommandRequest,
+)
 
 # A form submitted "now" reaches the server a moment later; allow a small grace period.
 PAST_DEPARTURE_GRACE = timedelta(minutes=5)
@@ -62,3 +67,36 @@ class PlanTripSerializer(serializers.Serializer[Any]):
 
 class GeocodeQuerySerializer(serializers.Serializer[Any]):
     q = serializers.CharField(max_length=200, allow_blank=True, trim_whitespace=True)
+
+
+class PositionSerializer(serializers.Serializer[Any]):
+    lat = serializers.FloatField(min_value=-90, max_value=90)
+    lon = serializers.FloatField(min_value=-180, max_value=180)
+
+
+class TripCommandSerializer(serializers.Serializer[Any]):
+    """Body of the lifecycle commands (contracts/api.md). The context's `needs` names the
+    optional fields this endpoint requires: `position` and/or `route_id`."""
+
+    observed_at = serializers.DateTimeField()
+    position = PositionSerializer(required=False)
+    route_id = serializers.CharField(required=False, max_length=64)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        missing = {
+            name: ["This field is required."]
+            for name in self.context.get("needs", ())
+            if name not in attrs
+        }
+        if missing:
+            raise serializers.ValidationError(missing)
+        return attrs
+
+    def to_request(self) -> TripCommandRequest:
+        data = self.validated_data
+        position = data.get("position")
+        return TripCommandRequest(
+            observed_at=data["observed_at"],
+            position=PositionRequest(**position) if position else None,
+            route_id=data.get("route_id"),
+        )
