@@ -21,7 +21,13 @@ export function CheckpointTable({ route, rules }: { route: RouteView; rules: Ris
           {formatMiles(route.severeMiles)} mi · High {formatMiles(route.highMiles)} mi
         </span>
       </div>
-      <div className="max-h-[230px] overflow-auto">
+      {/* Focusable so keyboard users can scroll the list (WCAG 2.1.1). */}
+      <div
+        role="region"
+        aria-label={`Checkpoint list, Route ${route.letter}`}
+        tabIndex={0}
+        className="max-h-[230px] overflow-auto"
+      >
         <table className="w-full border-collapse font-mono text-[13px]">
           <thead className="sticky top-0 bg-panel">
             <tr className="text-left text-[11px] text-muted">
@@ -52,7 +58,7 @@ export function CheckpointTable({ route, rules }: { route: RouteView; rules: Ris
                 }`}
               >
                 <td className="px-2 py-[7px] pl-3.5">{formatMiles(c.mile)}</td>
-                <td className="px-2">{formatClock(new Date(c.etaMs))}</td>
+                <td className="px-2 whitespace-nowrap">{formatClock(new Date(c.etaMs))}</td>
                 {c.weather ? (
                   <>
                     <td className="px-2">{Math.round(c.weather.wind_mph)}</td>

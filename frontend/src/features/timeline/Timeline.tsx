@@ -75,7 +75,8 @@ export function Timeline({
           )}
         </div>
 
-        <div className="relative h-6">
+        {/* The range input is invisible; show its keyboard focus on the track instead. */}
+        <div className="relative h-6 rounded-md outline-offset-2 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-accent">
           <div className="absolute inset-x-0 top-2 h-2 overflow-hidden rounded bg-bg">
             <span
               data-part="past"
@@ -142,7 +143,7 @@ export function Timeline({
               setPlaying(false);
               select(clamp(current + step, range.startMs, range.endMs));
             }}
-            className="absolute inset-0 w-full cursor-pointer opacity-0"
+            className="absolute inset-0 w-full cursor-pointer opacity-0 focus-visible:outline-none"
           />
         </div>
 

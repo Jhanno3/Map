@@ -2,7 +2,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_API_BASE_URL?: string;
-  /** "false" to call the real backend; anything else uses the sample data in src/api/mock. */
+  /** "true" to use the sample data in src/api/mock instead of the backend. */
   readonly VITE_USE_MOCK_API?: string;
 }
 

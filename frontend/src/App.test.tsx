@@ -43,6 +43,15 @@ describe('App', () => {
     expect(await screen.findByText('3 route options', {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Simulator' })).toBeInTheDocument();
 
+    // phones fold the route cards away; the toggle says whether they are shown (T092)
+    const toggle = screen.getByRole('button', { name: 'Show 3 routes and why' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(toggle);
+    expect(screen.getByRole('button', { name: 'Hide routes' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+
     await userEvent.click(screen.getByRole('button', { name: /^Start trip on Route/ }));
 
     expect(await screen.findByText('Driving', {}, { timeout: 3000 })).toBeInTheDocument();

@@ -17,8 +17,8 @@ export class ApiError extends Error {
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api/v1';
 
-/** True while the backend is not wired yet: the API modules serve sample data instead. */
-export const USE_MOCK_API = import.meta.env.VITE_USE_MOCK_API !== 'false';
+/** Opt-in: the API modules serve the sample data in src/api/mock (tests, offline demos). */
+export const USE_MOCK_API = import.meta.env.VITE_USE_MOCK_API === 'true';
 
 function isErrorBody(value: unknown): value is ApiErrorBody {
   return typeof value === 'object' && value !== null && 'error' in value;

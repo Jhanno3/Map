@@ -1,0 +1,10 @@
+# Only pyproject.toml, manage.py, start.sh, config/ and trips/ go into the image.
+**
+!pyproject.toml
+!manage.py
+!start.sh
+!config/
+!trips/
+**/__pycache__
+trips/tests/
+.env

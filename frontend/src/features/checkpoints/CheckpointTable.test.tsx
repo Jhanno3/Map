@@ -16,6 +16,14 @@ describe('CheckpointTable', () => {
     expect(screen.getAllByText(/load 42,000 lb/).length).toBeGreaterThan(0);
   });
 
+  it('lets keyboard users reach the scrolling list (WCAG 2.1.1)', async () => {
+    render(<CheckpointTable route={route} rules={rules} />);
+    await userEvent.tab();
+    expect(
+      screen.getByRole('region', { name: `Checkpoint list, Route ${route.letter}` }),
+    ).toHaveFocus();
+  });
+
   it('selects a checkpoint when its row is clicked', async () => {
     render(<CheckpointTable route={route} rules={rules} />);
     const row = screen.getAllByRole('row')[4]!;
