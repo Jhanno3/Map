@@ -119,14 +119,19 @@ All of this is pure Python with no Django imports. Every module is test-first.
 **Goal**: routes, risk-colored lines, checkpoints, popups and the selection on a GPU map.
 **Independent test**: after planning, all routes are drawn and the recommended one stands out. Clicking a checkpoint shows its details, and selecting a route in the list highlights it.
 
-- [ ] T051 [US2] `fe/features/map/MapView.tsx`: react-map-gl/maplibre with the OpenFreeMap style + a `DeckGLOverlay` (interleaved), fit to the trip bounds
-- [ ] T052 [P] [US2] `fe/features/map/layers/routesLayer.ts`: deck.gl `PathLayer` with per-segment risk colors (built from checkpoints), the recommended route wider and on top, the others dimmed, ineligible routes with a dashed style
-- [ ] T053 [P] [US2] `fe/features/map/layers/checkpointsLayer.ts`: `ScatterplotLayer` colored by level, pickable, with a highlight on hover
-- [ ] T054 [P] [US2] `fe/features/map/CheckpointPopup.tsx`: ETA, wind/gust/rain/snow, level badge, reason (FR-021)
-- [ ] T055 [US2] `fe/state/mapUiStore.ts` (selected route and checkpoint, layer toggles) + list ↔ map selection sync
-- [ ] T056 [P] [US2] Origin/destination markers + the map `Legend` (from risk-rules)
+- [x] T051 [US2] `fe/features/map/MapView.tsx`: react-map-gl/maplibre with the OpenFreeMap style + a `DeckGLOverlay` (interleaved), fit to the trip bounds
+- [x] T052 [P] [US2] `fe/features/map/layers/routesLayer.ts`: deck.gl `PathLayer` with per-segment risk colors (built from checkpoints), the recommended route wider and on top, the others dimmed, ineligible routes with a dashed style
+- [x] T053 [P] [US2] `fe/features/map/layers/checkpointsLayer.ts`: `ScatterplotLayer` colored by level, pickable, with a highlight on hover
+- [x] T054 [P] [US2] `fe/features/map/CheckpointPopup.tsx`: ETA, wind/gust/rain/snow, level badge, reason (FR-021)
+- [x] T055 [US2] `fe/state/mapUiStore.ts` (selected route and checkpoint, layer toggles) + list ↔ map selection sync
+- [x] T056 [P] [US2] Origin/destination markers + the map `Legend` (from risk-rules)
 
 **Checkpoint**: US1 + US2 together match the brief's "show all routes, checkpoints, risk levels, ETAs and route summaries on a map".
+> Built differently from the plan (2026-12-07):
+> - All layer builders live in one pure module, `fe/features/map/layers.ts`, instead of a `layers/` folder.
+> - The deck.gl canvas is overlaid on the map (`interleaved: false`) rather than interleaved, so routes and dots draw above the basemap labels.
+> - Hovering a checkpoint opens its popup, and leaving it falls back to the clicked one. Clicking a dimmed route on the map views it, the same as clicking its card.
+> - Dashed lines use `@deck.gl/extensions`' `PathStyleExtension`.
 
 ---
 

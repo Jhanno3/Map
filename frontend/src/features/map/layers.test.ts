@@ -1,3 +1,5 @@
+import type { Layer, PickingInfo } from '@deck.gl/core';
+
 import { buildLayers, shadowPosition, type StaticLayerInput } from '@/features/map/layers';
 import { decodeHeatmap } from '@/lib/heatmap';
 import { heatmapDto, rules, trip } from '@/test/fixtures';
@@ -9,6 +11,8 @@ const base: StaticLayerInput = {
   rules,
   selectedCheckpoint: null,
   onPickCheckpoint: () => {},
+  onHoverCheckpoint: () => {},
+  onPickRoute: () => {},
   heatmap: null,
   heatFrames: null,
 };
@@ -38,6 +42,54 @@ describe('buildLayers', () => {
     const input = { ...base, heatmap, heatFrames: frames };
     expect(ids(input, heatmap.framesStartMs, true)[0]).toBe('heatmap');
     expect(ids(input, heatmap.framesStartMs + 60 * 3_600_000, true)).not.toContain('heatmap');
+  });
+});
+
+describe('route and checkpoint layers (US2)', () => {
+  const layer = (input: StaticLayerInput, id: string) =>
+    buildLayers(input, { timeMs: trip.departureMs, isLive: true }).find((l) => l.id === id)!;
+  // deck.gl accessors and handlers are plain functions on the layer props.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const props = (l: Layer) => l.props as any;
+  const pick = (object: unknown) => ({ object, picked: object !== undefined }) as PickingInfo;
+  const other = trip.routes.find((r) => !r.isRecommended)!;
+
+  it('keeps the recommended route brighter, wider and on top while another is viewed', () => {
+    const viewingOther = { ...base, activeRoute: other };
+    const p = props(layer(viewingOther, 'routes-other'));
+    const data = p.data as typeof trip.routes;
+    expect(data.at(-1)!.isRecommended).toBe(true);
+    expect(p.getWidth(route)).toBeGreaterThan(p.getWidth(data[0]));
+    expect(p.getColor(route)[3]).toBeGreaterThan(p.getColor(data[0])[3]);
+  });
+
+  it('dashes routes that cannot be recommended and keeps the others solid', () => {
+    const blocked = { ...other, eligible: false };
+    const p = props(layer(base, 'routes-other'));
+    expect(p.getDashArray(blocked)).toEqual([2.5, 2]);
+    expect(p.getDashArray({ ...other, eligible: true })).toEqual([0, 0]);
+
+    const viewingBlocked = {
+      ...base,
+      trip: { ...trip, routes: [route, blocked] },
+      activeRoute: blocked,
+    };
+    expect(props(layer(viewingBlocked, 'route-active-risk')).getDashArray).toEqual([2.5, 2]);
+    expect(props(layer(base, 'route-active-risk')).getDashArray).toEqual([0, 0]);
+  });
+
+  it('selects a route clicked on the map', () => {
+    const onPickRoute = vi.fn();
+    props(layer({ ...base, onPickRoute }, 'routes-other')).onClick(pick(other));
+    expect(onPickRoute).toHaveBeenCalledWith(other.id);
+  });
+
+  it('reports the hovered checkpoint and when the pointer leaves it', () => {
+    const onHoverCheckpoint = vi.fn();
+    const p = props(layer({ ...base, onHoverCheckpoint }, 'checkpoints'));
+    p.onHover(pick(route.checkpoints[3]));
+    p.onHover(pick(undefined));
+    expect(onHoverCheckpoint.mock.calls).toEqual([[3], [null]]);
   });
 });
 
