@@ -1,20 +1,34 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import type * as ReactModule from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import { MapView } from '@/features/map/MapView';
 import { useMapUiStore } from '@/state/mapUiStore';
 import { useTimelineStore } from '@/state/timelineStore';
-import { rules, trip } from '@/test/fixtures';
+import { heatmapDto, rules, trip } from '@/test/fixtures';
 
 const setProps = vi.fn();
+const fitBounds = vi.fn();
+const getHeatmap = vi.fn();
+vi.mock('@/api/trips', () => ({
+  getTrip: vi.fn(),
+  getHeatmap: (tripId: string, updateId: string) => getHeatmap(tripId, updateId),
+  planTrip: vi.fn(),
+}));
 
 // MapLibre/deck.gl need WebGL: replace the map with plain elements and capture deck.gl layers.
-vi.mock('react-map-gl/maplibre', () => ({
-  Map: ({ children }: { children: ReactNode }) => <div data-testid="maplibre">{children}</div>,
-  Popup: ({ children }: { children: ReactNode }) => <div role="dialog">{children}</div>,
-  useControl: () => ({ setProps }),
-}));
+vi.mock('react-map-gl/maplibre', async () => {
+  const { useImperativeHandle } = await vi.importActual<typeof ReactModule>('react');
+  return {
+    Map: ({ children, ref }: { children: ReactNode; ref?: Ref<unknown> }) => {
+      useImperativeHandle(ref, () => ({ fitBounds }));
+      return <div data-testid="maplibre">{children}</div>;
+    },
+    Popup: ({ children }: { children: ReactNode }) => <div role="dialog">{children}</div>,
+    useControl: () => ({ setProps }),
+  };
+});
 vi.mock('@deck.gl/mapbox', () => ({ MapboxOverlay: vi.fn() }));
 
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -34,6 +48,8 @@ const layerProps = (id: string) => lastLayers().find((l) => l.id === id)!.props;
 describe('MapView', () => {
   beforeEach(() => {
     setProps.mockClear();
+    fitBounds.mockClear();
+    getHeatmap.mockResolvedValue(null);
     useMapUiStore.setState({ viewedRouteId: null, selectedCheckpoint: null, showHeatmap: false });
     useTimelineStore.setState({ nowMs: trip.departureMs, selectedMs: null });
   });
@@ -76,5 +92,42 @@ describe('MapView', () => {
     render(<MapView trip={trip} activeRoute={route} rules={rules} range={range} />, { wrapper });
     act(() => void layerProps('routes-other').onClick!({ object: other }));
     expect(useMapUiStore.getState().viewedRouteId).toBe(other.id);
+  });
+
+  it('steps through all 49 hours with no network request and no re-render (SC-003)', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    let renders = 0;
+    const Counted = (props: Parameters<typeof MapView>[0]) => {
+      renders += 1;
+      return <MapView {...props} />;
+    };
+    render(<Counted trip={trip} activeRoute={route} rules={rules} range={range} />, { wrapper });
+    const before = { renders, draws: setProps.mock.calls.length };
+
+    for (let h = 0; h < 49; h++) {
+      act(() => useTimelineStore.getState().select(trip.departureMs + h * 3_600_000));
+    }
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(renders).toBe(before.renders);
+    expect(setProps.mock.calls.length - before.draws).toBe(49); // one deck.gl update per step
+    fetchSpy.mockRestore();
+  });
+
+  it('fits the trip, then the whole region of its heatmap once it arrives', async () => {
+    getHeatmap.mockResolvedValue(heatmapDto);
+    render(<MapView trip={trip} activeRoute={route} rules={rules} range={range} />, { wrapper });
+    const [w, s, e, n] = [
+      heatmapDto.grid.west,
+      heatmapDto.grid.south,
+      heatmapDto.grid.east,
+      heatmapDto.grid.north,
+    ];
+    await waitFor(() => expect(fitBounds).toHaveBeenCalledTimes(2));
+    const [[sw, ne]] = fitBounds.mock.calls[1]! as [[number, number][]];
+    expect(sw![0]).toBeLessThanOrEqual(w);
+    expect(sw![1]).toBeLessThanOrEqual(s);
+    expect(ne![0]).toBeGreaterThanOrEqual(e);
+    expect(ne![1]).toBeGreaterThanOrEqual(n);
   });
 });

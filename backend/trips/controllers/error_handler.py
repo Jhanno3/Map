@@ -14,6 +14,7 @@ from rest_framework.views import exception_handler
 
 from trips.domain.errors import (
     DomainError,
+    HeatmapNotFound,
     InvalidTransition,
     LocationNotFound,
     NoRoute,
@@ -24,6 +25,7 @@ from trips.domain.errors import (
 # Most specific first: the first matching class wins.
 _DOMAIN_ERRORS: list[tuple[type[DomainError], int, str]] = [
     (TripNotFound, status.HTTP_404_NOT_FOUND, "not_found"),
+    (HeatmapNotFound, status.HTTP_404_NOT_FOUND, "not_found"),
     (InvalidTransition, status.HTTP_409_CONFLICT, "invalid_transition"),
     (LocationNotFound, status.HTTP_422_UNPROCESSABLE_ENTITY, "location_not_found"),
     (NoRoute, status.HTTP_422_UNPROCESSABLE_ENTITY, "no_route"),

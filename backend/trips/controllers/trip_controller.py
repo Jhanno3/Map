@@ -21,3 +21,11 @@ class TripDetailController(ServiceController):
 
     def get(self, request: Request, trip_id: str) -> Response:
         return Response(self.app.get_trip.execute(trip_id).to_dict())
+
+
+class TripHeatmapController(ServiceController):
+    """`GET /trips/{id}/heatmap?update=`: one weather update's heatmap (latest without `update`)."""
+
+    def get(self, request: Request, trip_id: str) -> Response:
+        update_id = request.query_params.get("update") or None
+        return Response(self.app.get_heatmap.execute(trip_id, update_id).to_dict())

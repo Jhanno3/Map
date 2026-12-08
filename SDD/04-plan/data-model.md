@@ -38,7 +38,7 @@ Recommendation            route_id | None, criterion: DecidingCriterion | None, 
 PauseEvent                started_at, ended_at | None, point: GeoPoint, trigger: PauseTrigger
 StationaryAnchor          point: GeoPoint, since: datetime
 WeatherUpdate             id, issued_at, horizon_end (= issued_at + 48 h)
-HeatmapGrid               bbox, rows, cols, cell_deg, mask (cells inside corridor), frames_start, hours=49,
+HeatmapGrid               bbox, rows, cols, cell_deg, mask (cells with data), frames_start, hours=49,
                           risk/wind/rain/snow: bytes (uint8, hours × cells), scales/offsets
 Trip                      id, origin, destination, departure_at, load_lb, clock_mode, status,
                           routes, selected_route_id, recommendation, schedule, pauses, anchor,
@@ -58,7 +58,7 @@ Trip                      id, origin, destination, departure_at, load_lb, clock_
 | `stationary.py` | `observe(anchor, point, at) -> (new_anchor, AutoPause | AutoResume | None)` | FR-029, FR-030 |
 | `lifecycle.py` | Trip status transitions (allowed moves, and errors for invalid ones) | FR-026–FR-033 |
 | `geo.py` | `haversine_miles`, `perpendicular_offset`, `overlap_ratio`, `douglas_peucker` | R1, R5 |
-| `corridor.py` | `build_grid(routes, buffer_miles, max_cells) -> grid cells + mask` | R6 |
+| `region.py` | `build_region(route_lines, max_cells) -> RegionGrid` (bounding box + margin, Q16) | R6 |
 
 ### Trip status transitions
 
@@ -148,7 +148,7 @@ All ids are UUIDs and all times are `timestamptz` (UTC). The entities contain no
 |---|---|---|
 | weather_update | OneToOne → WeatherUpdateEntity (cascade), PK | |
 | meta | jsonb | bbox, rows, cols, cell_deg, frames_start, hours, scales/offsets |
-| mask | bytea | bitset of cells inside the corridor |
+| mask | bytea | bitset of the cells with data (all of the region today) |
 | risk, wind, rain, snow | bytea | uint8, hours × cells |
 
 ### `PauseEventEntity`  (`trips_pause_event`)

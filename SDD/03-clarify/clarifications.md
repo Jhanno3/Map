@@ -27,6 +27,7 @@ the product owner. The spec and constitution already include these answers. This
 | Q13 | What does the heatmap show for past (grey) times? | The forecast that was in use at that time (saved frames from earlier updates), not the weather that actually happened. | FR-023 |
 | Q14 | Is wind classified by sustained speed or gusts? | **Sustained speed**. Gusts are shown for information only. | FR-014 |
 | Q15 | Static code analysis? | **SonarCloud** in CI, with backend and frontend coverage. Its quality gate must pass before merging. | Constitution (workflow) · research R13 · T009a/T009b |
+| Q16 | (2026-12-08, after Phase 5) How much of the map does the heatmap cover? | **The whole region of the trip**, not only a band along the routes: the routes' bounding box plus a margin of 35% of the trip's size (1° to 3°). Dallas → Denver covers north Texas, Oklahoma, New Mexico and Colorado. Cells grow (up to 2°) to stay within the Open-Meteo budget of 200 points. | FR-022 · research R6 |
 
 ## Open items
 

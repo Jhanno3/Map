@@ -8,7 +8,7 @@ import { BitmapLayer, PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/la
 
 import type { RiskRulesDTO } from '@/api/types';
 import { type LngLat, METERS_PER_MILE, pointAtMeters } from '@/lib/geo';
-import { type DecodedHeatmap, frameIndexAt } from '@/lib/heatmap';
+import { type DecodedHeatmap, frameIndexAt, heatmapFor } from '@/lib/heatmap';
 import { metersAtTime } from '@/lib/progress';
 import { hexToRgb, levelColor } from '@/lib/riskLevels';
 import type { CheckpointView, RouteView, SegmentView, TripView } from '@/mappers/tripMapper';
@@ -35,8 +35,15 @@ export interface StaticLayerInput {
   /** hovering a checkpoint opens its popup too (spec US2 scenario 3); null = left it */
   onHoverCheckpoint: (index: number | null) => void;
   onPickRoute: (id: string) => void;
-  heatmap: DecodedHeatmap | null;
-  heatFrames: HTMLCanvasElement[] | null;
+  /** one entry per weather update with a heatmap, oldest first; empty when the heatmap is off */
+  heatmaps: HeatmapFrames[];
+}
+
+/** A weather update's heatmap with its hourly frames pre-rendered for the chosen variable. */
+export interface HeatmapFrames {
+  issuedMs: number;
+  heatmap: DecodedHeatmap;
+  frames: HTMLCanvasElement[];
 }
 
 export interface TimeLayerInput {
@@ -208,11 +215,17 @@ export function shadowPosition(
 }
 
 function heatmapLayer(input: StaticLayerInput, time: TimeLayerInput): Layer[] {
-  const { heatmap, heatFrames } = input;
-  if (!heatmap || !heatFrames) return [];
+  const chosen = heatmapFor(input.heatmaps, time.timeMs);
+  if (!chosen) return [];
+  const { heatmap, frames } = chosen;
   const frame = frameIndexAt(heatmap, time.timeMs);
-  const image = frame === null ? undefined : heatFrames[frame];
-  return image ? [new BitmapLayer({ id: 'heatmap', bounds: heatmap.bounds, image })] : [];
+  const image = frame === null ? undefined : frames[frame];
+  if (!image) return [];
+  // One pixel per cell, blended between neighbours when drawn larger (research.md R6).
+  const smooth = { minFilter: 'linear', magFilter: 'linear' } as const;
+  return [
+    new BitmapLayer({ id: 'heatmap', bounds: heatmap.bounds, image, textureParameters: smooth }),
+  ];
 }
 
 function truckLayers(input: StaticLayerInput, time: TimeLayerInput): Layer[] {

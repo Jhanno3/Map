@@ -7,6 +7,8 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // IPv4 loopback: Node maps `localhost` to IPv6 only, so 127.0.0.1:5173 would not answer.
+  server: { host: '127.0.0.1', port: 5173, strictPort: true },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

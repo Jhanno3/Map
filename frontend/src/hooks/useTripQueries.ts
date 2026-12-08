@@ -1,11 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo } from 'react';
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo } from 'react';
 
 import { ApiError } from '@/api/client';
 import { getRiskRules } from '@/api/riskRules';
 import { getHeatmap, getTrip, planTrip } from '@/api/trips';
 import type { PlanTripRequest, TripDTO } from '@/api/types';
-import { decodeHeatmap } from '@/lib/heatmap';
+import { type DecodedHeatmap, decodeHeatmap } from '@/lib/heatmap';
 import { mapTrip, type TripView } from '@/mappers/tripMapper';
 import { useMapUiStore } from '@/state/mapUiStore';
 import { useTimelineStore } from '@/state/timelineStore';
@@ -49,14 +55,27 @@ export function useRiskRules() {
   return useQuery({ queryKey: ['risk-rules'], queryFn: getRiskRules, staleTime: Infinity });
 }
 
-export function useHeatmap(tripId: string | null, updateId: string | null) {
-  return useQuery({
-    queryKey: ['heatmap', tripId, updateId],
-    queryFn: async () => {
-      const dto = await getHeatmap(tripId!, updateId!);
-      return dto ? decodeHeatmap(dto) : null;
-    },
-    enabled: Boolean(tripId && updateId),
-    staleTime: Infinity,
+const NO_HEATMAPS: DecodedHeatmap[] = [];
+
+/**
+ * The heatmap of every weather update of the trip, oldest first (T067, FR-023). Each update is
+ * fetched once and kept; a new update only fetches its own. Updates without a heatmap are skipped.
+ */
+export function useHeatmaps(trip: TripView | null): DecodedHeatmap[] {
+  const updates = trip?.weatherUpdates ?? [];
+  const combine = useCallback((results: UseQueryResult<DecodedHeatmap | null>[]) => {
+    const found = results.flatMap((r) => (r.data ? [r.data] : []));
+    return found.length > 0 ? found : NO_HEATMAPS;
+  }, []);
+  return useQueries({
+    queries: updates.map((u) => ({
+      queryKey: ['heatmap', trip!.id, u.id],
+      queryFn: async () => {
+        const dto = await getHeatmap(trip!.id, u.id);
+        return dto ? decodeHeatmap(dto, u.issuedMs) : null;
+      },
+      staleTime: Infinity,
+    })),
+    combine,
   });
 }

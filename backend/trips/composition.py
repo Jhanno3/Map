@@ -15,9 +15,12 @@ from trips.adapters.http import HttpClient
 from trips.adapters.mapbox_geocoding import MapboxGeocoding
 from trips.adapters.mapbox_routing import MapboxRouting
 from trips.adapters.open_meteo_weather import OpenMeteoWeather
+from trips.repositories.heatmap_repository import DjangoHeatmapRepository
 from trips.repositories.trip_repository import DjangoTripRepository
 from trips.services.container import Services
 from trips.services.geocode import GeocodePlaces
+from trips.services.get_heatmap import GetHeatmap
+from trips.services.heatmap_service import HeatmapService
 from trips.services.plan_trip import GetTrip, PlanTrip
 from trips.services.risk_rules_service import RiskRulesService
 from trips.services.route_planner import RoutePlanner
@@ -31,6 +34,7 @@ def build_services() -> Services:
     client = httpx.Client(headers={"User-Agent": "weather-aware-truck-routing/1.0"})
     token: str = settings.MAPBOX_TOKEN
     trips = DjangoTripRepository()
+    heatmaps = DjangoHeatmapRepository()
     routing = MapboxRouting(HttpClient("routing", client), token)
     weather = OpenMeteoWeather(
         HttpClient("weather", client), ProviderCache("wx", WEATHER_CACHE_SECONDS)
@@ -39,8 +43,16 @@ def build_services() -> Services:
         HttpClient("geocoding", client), token, ProviderCache("geo", GEOCODE_CACHE_SECONDS)
     )
     return Services(
-        plan_trip=PlanTrip(RoutePlanner(routing), TripEvaluator(weather), trips, SystemClock()),
+        plan_trip=PlanTrip(
+            RoutePlanner(routing),
+            TripEvaluator(weather),
+            HeatmapService(weather),
+            trips,
+            heatmaps,
+            SystemClock(),
+        ),
         get_trip=GetTrip(trips),
+        get_heatmap=GetHeatmap(heatmaps),
         geocode=GeocodePlaces(geocoding),
         risk_rules=RiskRulesService(),
     )

@@ -55,3 +55,12 @@ npm run test && npm run lint && npm run typecheck
 ## 6. Verify performance (SC-003)
 DevTools → Performance → record while dragging the timeline from start to end. Expect no network
 requests and no long tasks (> 50 ms) during the drag.
+
+Recorded 2026-12-08 (T072):
+- `MapView.test.tsx` "steps through all 49 hours…": 49 timeline steps → **0 `fetch` calls, 0 React
+  re-renders** of the map, exactly one deck.gl `setProps` per step (the map reads the timeline store
+  through `subscribe`, Constitution IV).
+- Building all layers for one step takes **~0.01 ms** (2,000 steps over the sample trip, 347 heatmap
+  cells). Hourly frames are pre-rendered once per update and variable, so a step only swaps the
+  `BitmapLayer` image and moves the trucks. deck.gl re-uploads only what changed.
+- No `React.memo`/selector fixes were needed.

@@ -1,5 +1,6 @@
 """The trips and geocode API (T042), through the real wiring with only the outside HTTP faked."""
 
+import base64
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -12,6 +13,7 @@ from rest_framework.test import APIClient
 from trips.adapters.mapbox_geocoding import GEOCODING_URL
 from trips.adapters.mapbox_routing import DIRECTIONS_URL
 from trips.adapters.open_meteo_weather import OPEN_METEO_URL
+from trips.domain.region import MAX_CELLS
 from trips.tests.conftest import load_fixture
 
 pytestmark = pytest.mark.django_db
@@ -128,7 +130,21 @@ def test_plan_trip_returns_201_with_the_contract_shape() -> None:
     assert trip["selected_route_id"] is None
     assert len(trip["routes"]) == 3  # 2 alternatives from Mapbox + 1 via-point route
     assert trip["route_notice"] is None
-    assert weather.call_count == 3  # one batched forecast request per route
+
+    # One batched request per route, plus the heatmap's cells in chunks of 100 locations.
+    def hours_asked(call: Any) -> float:
+        params = call.request.url.params
+        span = datetime.fromisoformat(params["end_hour"]) - datetime.fromisoformat(
+            params["start_hour"]
+        )
+        return span.total_seconds() / 3600
+
+    heatmap_calls = [c for c in weather.calls if hours_asked(c) == 48]
+    assert weather.call_count - len(heatmap_calls) == 3  # the routes' requests (~13 h each)
+    heatmap = APIClient().get(f"/api/v1/trips/{trip['id']}/heatmap").json()
+    mask = base64.b64decode(heatmap["mask"])
+    cells = bits(mask, heatmap["grid"]["rows"] * heatmap["grid"]["cols"])
+    assert weather.call_count == 3 + -(-cells // 100)
 
     for route in trip["routes"]:
         assert set(route) == ROUTE_KEYS
@@ -301,3 +317,63 @@ def test_a_controller_routed_without_its_services_fails_loudly() -> None:
 
     with pytest.raises(ImproperlyConfigured):
         _ = TripDetailController().app
+
+
+HEATMAP_KEYS = {"weather_update_id", "frames_start", "hours", "grid", "mask", "layers"}
+
+
+def bits(mask: bytes, count: int) -> int:
+    return sum(mask[k >> 3] >> (k & 7) & 1 for k in range(count))
+
+
+@respx.mock
+def test_the_heatmap_of_a_planned_trip_has_the_contract_shape() -> None:
+    mapbox_directions()
+    open_meteo_server(wind_mph=14.0)
+    trip = post_trip(plan_body()).json()
+    update_id = trip["weather_updates"][0]["id"]
+
+    response = APIClient().get(f"/api/v1/trips/{trip['id']}/heatmap")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == HEATMAP_KEYS
+    assert body["weather_update_id"] == update_id
+    assert body["hours"] == 49
+    issued = datetime.fromisoformat(trip["weather_updates"][0]["issued_at"])
+    assert datetime.fromisoformat(body["frames_start"]) == issued.replace(
+        minute=0, second=0, microsecond=0
+    )
+    grid = body["grid"]
+    assert set(grid) == {"west", "south", "east", "north", "rows", "cols", "cell_deg"}
+    assert grid["east"] == pytest.approx(grid["west"] + grid["cols"] * grid["cell_deg"])
+    cells = bits(base64.b64decode(body["mask"]), grid["rows"] * grid["cols"])
+    assert 0 < cells <= MAX_CELLS
+    assert set(body["layers"]) == {"risk", "wind", "rain", "snow"}
+    for layer in body["layers"].values():
+        assert len(base64.b64decode(layer["data"])) == 49 * cells
+        assert layer["offset"] == 0
+    risk = base64.b64decode(body["layers"]["risk"]["data"])
+    assert set(risk) == {1}  # 14 mph, no rain or snow → Low everywhere
+    wind = body["layers"]["wind"]
+    assert base64.b64decode(wind["data"])[0] * wind["scale"] == 14.0
+
+    same = APIClient().get(f"/api/v1/trips/{trip['id']}/heatmap", {"update": update_id})
+    assert same.json() == body
+
+
+@respx.mock
+def test_a_missing_heatmap_is_404() -> None:
+    mapbox_directions()
+    open_meteo_server()
+    trip_id = post_trip(plan_body()).json()["id"]
+    client = APIClient()
+
+    for url, params in (
+        (f"/api/v1/trips/{trip_id}/heatmap", {"update": "00000000-0000-0000-0000-000000000000"}),
+        (f"/api/v1/trips/{trip_id}/heatmap", {"update": "not-a-uuid"}),
+        ("/api/v1/trips/00000000-0000-0000-0000-000000000000/heatmap", {}),
+    ):
+        response = client.get(url, params)
+        assert response.status_code == 404
+        assert response.json()["error"]["code"] == "not_found"

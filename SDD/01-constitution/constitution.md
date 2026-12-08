@@ -84,7 +84,7 @@ checkpoint is marked as having unknown weather; it is never silently filled with
 The UI counts as much as the logic. Rules:
 
 - The 0–48 h heatmap slider MUST scrub with **no network request per tick**: the forecast grid for the
-  trip corridor is fetched once (per trip) and the frames are swapped client-side.
+  trip region is fetched once (per weather update) and the frames are swapped client-side.
 - Map layers (routes, checkpoints, heatmap) render on GPU/canvas layers, never as thousands of DOM nodes.
 - Target: slider interaction stays visually smooth (~60 fps target, no long main-thread tasks during scrubbing).
 - Heavy work (geometry, sampling, risk) happens on the backend; the frontend renders and interacts.
@@ -158,7 +158,7 @@ their dependencies through the constructor, so tests can pass in fakes.
 - **Required capabilities:** inputs are origin, destination, departure date/time and load weight.
   The app produces **3 route options**, checkpoint sampling at **10 / 25 / 50 miles**, per-checkpoint
   risk, a recommended route, and a map showing all routes, checkpoints, risk levels, ETAs and
-  summaries, plus a **0–48 h corridor weather heatmap with a slider**.
+  summaries, plus a **0–48 h regional weather heatmap with a slider**.
 - **Pause / Resume driving (added requirement):**
   - *Pause triggers:* the driver presses **Pause**, **or** the truck's GPS position stays inside
     the same ~1-mile range for more than 1 hour (auto-pause). The truck's position comes from

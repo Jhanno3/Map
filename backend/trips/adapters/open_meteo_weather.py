@@ -81,6 +81,8 @@ class OpenMeteoWeather:
                 "end_hour": _hour(end),
             },
         )
+        if response.status_code == 429:  # the free tier counts each location as one call
+            raise self._http.error("reached its free usage limit; try again in a minute")
         if response.status_code != 200:
             raise self._http.error(f"answered HTTP {response.status_code}")
         body = self._http.json(response)

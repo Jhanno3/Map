@@ -3,7 +3,11 @@ from django.urls import URLPattern, path
 from trips.controllers.geocode_controller import GeocodeController
 from trips.controllers.health_controller import HealthController
 from trips.controllers.risk_rules_controller import RiskRulesController
-from trips.controllers.trip_controller import TripDetailController, TripsController
+from trips.controllers.trip_controller import (
+    TripDetailController,
+    TripHeatmapController,
+    TripsController,
+)
 from trips.services.container import Services
 
 
@@ -18,5 +22,10 @@ def build_urlpatterns(services: Services) -> list[URLPattern]:
             "trips/<str:trip_id>",
             TripDetailController.as_view(services=services),
             name="trip-detail",
+        ),
+        path(
+            "trips/<str:trip_id>/heatmap",
+            TripHeatmapController.as_view(services=services),
+            name="trip-heatmap",
         ),
     ]

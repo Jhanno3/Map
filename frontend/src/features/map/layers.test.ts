@@ -13,8 +13,7 @@ const base: StaticLayerInput = {
   onPickCheckpoint: () => {},
   onHoverCheckpoint: () => {},
   onPickRoute: () => {},
-  heatmap: null,
-  heatFrames: null,
+  heatmaps: [],
 };
 const ids = (input: StaticLayerInput, timeMs: number, isLive: boolean) =>
   buildLayers(input, { timeMs, isLive }).map((l) => l.id);
@@ -37,11 +36,36 @@ describe('buildLayers', () => {
   });
 
   it('puts the heatmap at the bottom only while the time has a frame', () => {
-    const heatmap = decodeHeatmap(heatmapDto);
+    const heatmap = decodeHeatmap(heatmapDto, Date.parse(heatmapDto.frames_start));
     const frames = Array.from({ length: 49 }, () => document.createElement('canvas'));
-    const input = { ...base, heatmap, heatFrames: frames };
+    const input = { ...base, heatmaps: [{ issuedMs: heatmap.issuedMs, heatmap, frames }] };
     expect(ids(input, heatmap.framesStartMs, true)[0]).toBe('heatmap');
     expect(ids(input, heatmap.framesStartMs + 60 * 3_600_000, true)).not.toContain('heatmap');
+  });
+
+  it('shows the frame of the update that was current at the chosen time (FR-023)', () => {
+    const hour = 3_600_000;
+    const first = decodeHeatmap(heatmapDto, Date.parse(heatmapDto.frames_start));
+    const later = {
+      ...first,
+      issuedMs: first.issuedMs + 3 * hour,
+      framesStartMs: first.framesStartMs + 3 * hour,
+    };
+    const canvases = () => Array.from({ length: 49 }, () => document.createElement('canvas'));
+    const a = canvases();
+    const b = canvases();
+    const input = {
+      ...base,
+      heatmaps: [
+        { issuedMs: first.issuedMs, heatmap: first, frames: a },
+        { issuedMs: later.issuedMs, heatmap: later, frames: b },
+      ],
+    };
+    const image = (timeMs: number) =>
+      (buildLayers(input, { timeMs, isLive: false })[0]!.props as unknown as { image: unknown })
+        .image;
+    expect(image(first.framesStartMs + 1 * hour)).toBe(a[1]); // before the later update
+    expect(image(first.framesStartMs + 4 * hour)).toBe(b[1]); // later update, its hour 1
   });
 });
 

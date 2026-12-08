@@ -46,10 +46,13 @@ describe('colors and names', () => {
     expect(hexToRgb('#3FA672')).toEqual([63, 166, 114]);
   });
 
-  it('makes Low transparent in the heatmap', () => {
+  it('gives Low a faint tint and every worse level a stronger fill', () => {
     const palette = heatPalette(rules);
-    expect(palette[1][3]).toBe(0);
-    expect(palette[5][3]).toBeGreaterThan(palette[2][3]);
+    expect(palette[1][3]).toBeGreaterThan(0);
+    expect(palette[1][3]).toBeLessThan(40);
+    for (const level of [2, 3, 4, 5] as const) {
+      expect(palette[level][3]).toBeGreaterThan(palette[(level - 1) as 1 | 2 | 3 | 4][3]);
+    }
   });
 
   it('names levels and handles missing forecasts', () => {

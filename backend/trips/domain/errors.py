@@ -13,6 +13,10 @@ class TripNotFound(DomainError):
     """No trip has the requested id (HTTP 404 `not_found`)."""
 
 
+class HeatmapNotFound(DomainError):
+    """The trip or weather update has no heatmap (HTTP 404 `not_found`)."""
+
+
 class NoRoute(DomainError):
     """The routing provider found no drivable route between the places (HTTP 422 `no_route`)."""
 

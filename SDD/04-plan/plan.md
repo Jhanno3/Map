@@ -10,7 +10,7 @@ A Django REST backend plans truck trips: 3 routes from Mapbox, checkpoints every
 an Open-Meteo forecast at each checkpoint's ETA, risk from the brief's tables plus the load rules, and a
 recommendation that treats No Travel as a hard block. It stores trips in PostgreSQL so they can be
 started, paused (manually or automatically), resumed and refreshed every hour. A React + TypeScript
-frontend draws routes, checkpoints, a real and a shadow truck, and a corridor weather heatmap on
+frontend draws routes, checkpoints, a real and a shadow truck, and a regional weather heatmap on
 MapLibre + deck.gl. A whole-trip timeline lets the driver move through time with no network calls.
 
 ## Technical Context
@@ -83,7 +83,7 @@ backend/
     │   ├── models.py              # dataclasses + enums (data-model.md §1)
     │   ├── risk/{thresholds.py, classifier.py}
     │   ├── sampling.py  progress.py  scoring.py  ranking.py
-    │   ├── stationary.py  lifecycle.py  corridor.py  geo.py
+    │   ├── stationary.py  lifecycle.py  region.py  geo.py
     │   └── errors.py              # InvalidTransition, ClockRegression, ...
     ├── adapters/                  # third-party clients → domain objects
     │   ├── http.py                # shared httpx client, timeouts, retry
@@ -94,7 +94,7 @@ backend/
     │   ├── ports.py               # Protocols: TripRepository, RoutingProvider, GeocodingProvider, WeatherProvider, Clock
     │   ├── route_planner.py       # 3 routes + via-point fallback
     │   ├── trip_evaluator.py      # checkpoints → weather → risk → summary → recommendation
-    │   ├── heatmap_service.py     # corridor grid + 49 frames
+    │   ├── heatmap_service.py     # region grid + 49 frames
     │   ├── plan_trip.py           # use case: POST /trips
     │   ├── trip_lifecycle.py      # start / pause / resume / check-again / select-route / positions
     │   ├── weather_refresh.py     # hourly refresh
@@ -190,7 +190,7 @@ composition → everything (the only place that wires concrete classes)
 
 | Level | What | Tool |
 |---|---|---|
-| Domain unit | Thresholds (each edge ±ε), load rules, classifier, sampling, progress, scoring, ranking (every tie level), stationary, lifecycle, corridor | pytest (parametrized tables) |
+| Domain unit | Thresholds (each edge ±ε), load rules, classifier, sampling, progress, scoring, ranking (every tie level), stationary, lifecycle, region | pytest (parametrized tables) |
 | Service | Use cases with in-memory fakes for the repository and providers, plus a fixed clock | pytest |
 | Adapter | Mapbox and Open-Meteo parsing and unit conversion, against recorded JSON | pytest + respx |
 | API | Contracts: status codes, error shape, full plan → start → pause → resume flow (simulated clock) | pytest-django + APIClient |
