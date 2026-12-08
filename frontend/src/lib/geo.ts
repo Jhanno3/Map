@@ -52,6 +52,25 @@ export function pointAtMeters(path: LngLat[], cum: number[], meters: number): Ln
   return [a[0] + k * (b[0] - a[0]), a[1] + k * (b[1] - a[1])];
 }
 
+const mercatorY = (lat: number) =>
+  Math.log(Math.tan(Math.PI / 4 + (Math.max(-85, Math.min(85, lat)) * Math.PI) / 360));
+
+/**
+ * Which way the road points at `meters`, in degrees clockwise from north, as drawn on the
+ * (Web Mercator) map. Looks `lookMeters` behind and ahead so small kinks don't flip the truck.
+ */
+export function headingAt(path: LngLat[], cum: number[], meters: number, lookMeters = 400): number {
+  const total = cum.at(-1) ?? 0;
+  const from = Math.max(0, Math.min(meters - lookMeters, total - 2 * lookMeters));
+  const to = Math.min(total, Math.max(meters + lookMeters, 2 * lookMeters));
+  const [lon1, lat1] = pointAtMeters(path, cum, from);
+  const [lon2, lat2] = pointAtMeters(path, cum, to);
+  const dx = ((lon2 - lon1) * Math.PI) / 180;
+  const dy = mercatorY(lat2) - mercatorY(lat1);
+  if (dx === 0 && dy === 0) return 0;
+  return ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+}
+
 /** The part of `path` between two distances, with interpolated end points. */
 export function slicePath(path: LngLat[], cum: number[], from: number, to: number): LngLat[] {
   const start = pointAtMeters(path, cum, from);

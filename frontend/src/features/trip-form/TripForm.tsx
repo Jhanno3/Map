@@ -59,12 +59,7 @@ export function TripForm({ onSubmit, submitting }: TripFormProps) {
   };
 
   return (
-    <form
-      noValidate
-      onSubmit={submit}
-      aria-label="Plan a trip"
-      className="flex flex-[1_1_640px] flex-wrap items-start gap-3 sm:justify-end"
-    >
+    <form noValidate onSubmit={submit} aria-label="Plan a trip" className="flex flex-col gap-3">
       <LocationInput
         label="Origin"
         value={values.origin}
@@ -77,56 +72,56 @@ export function TripForm({ onSubmit, submitting }: TripFormProps) {
         onChange={(v) => set('destination', v)}
         error={errors.destination}
       />
-      <label className="flex w-full flex-col gap-1.5 text-xs text-soft sm:w-auto">
+      <label className="flex w-full flex-col gap-1.5 text-xs text-soft">
         Departure
         <input
           type="datetime-local"
           value={values.departure}
           aria-invalid={Boolean(errors.departure)}
           onChange={(e) => set('departure', e.target.value)}
-          className="h-10 w-full rounded-lg sm:w-52 border border-line-2 bg-input px-3 text-sm text-text [color-scheme:dark] aria-invalid:border-[#D93A3A]"
+          className="h-10 w-full rounded-lg border border-line-2 bg-input px-3 text-sm text-text [color-scheme:dark] aria-invalid:border-[#D93A3A]"
         />
         {errors.departure && <span className="text-[11px] text-[#F08A8A]">{errors.departure}</span>}
       </label>
-      <label className="flex w-full flex-col gap-1.5 text-xs text-soft sm:w-auto">
-        Load weight
-        <span className="relative">
-          <input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={MAX_LOAD_LB}
-            step={100}
-            value={Number.isNaN(values.loadLb) ? '' : values.loadLb}
-            aria-label="Load weight in pounds"
-            aria-invalid={Boolean(errors.loadLb)}
-            onChange={(e) => set('loadLb', e.target.valueAsNumber)}
-            className="h-10 w-full rounded-lg border border-line-2 bg-input pr-9 pl-3 font-mono text-sm text-text [appearance:textfield] sm:w-32 aria-invalid:border-[#D93A3A] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-          />
-          <span
-            className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted"
-            aria-hidden="true"
-          >
-            lb
+      <div className="grid grid-cols-2 gap-3">
+        <label className="flex min-w-0 flex-col gap-1.5 text-xs text-soft">
+          Load weight
+          <span className="relative">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_LOAD_LB}
+              step={100}
+              value={Number.isNaN(values.loadLb) ? '' : values.loadLb}
+              aria-label="Load weight in pounds"
+              aria-invalid={Boolean(errors.loadLb)}
+              onChange={(e) => set('loadLb', e.target.valueAsNumber)}
+              className="h-10 w-full rounded-lg border border-line-2 bg-input pr-9 pl-3 font-mono text-sm text-text [appearance:textfield] aria-invalid:border-[#D93A3A] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            />
+            <span
+              className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted"
+              aria-hidden="true"
+            >
+              lb
+            </span>
           </span>
-        </span>
-        {errors.loadLb && (
-          <span className="max-w-44 text-[11px] text-[#F08A8A]">{errors.loadLb}</span>
-        )}
-      </label>
-      <label className="flex w-full flex-col gap-1.5 text-xs text-soft sm:w-auto">
-        Position
-        <select
-          value={clockMode}
-          aria-label="Truck position source"
-          onChange={(e) => setClockMode(e.target.value as ClockMode)}
-          className="h-10 w-full cursor-pointer rounded-lg border border-line-2 bg-input px-2.5 text-sm text-text [color-scheme:dark] sm:w-32"
-        >
-          <option value="live">GPS · live</option>
-          <option value="simulated">Simulated</option>
-        </select>
-      </label>
-      <div className="flex items-end gap-3 self-end">
+          {errors.loadLb && <span className="text-[11px] text-[#F08A8A]">{errors.loadLb}</span>}
+        </label>
+        <label className="flex min-w-0 flex-col gap-1.5 text-xs text-soft">
+          Position
+          <select
+            value={clockMode}
+            aria-label="Truck position source"
+            onChange={(e) => setClockMode(e.target.value as ClockMode)}
+            className="h-10 w-full cursor-pointer rounded-lg border border-line-2 bg-input px-2.5 text-sm text-text [color-scheme:dark]"
+          >
+            <option value="live">GPS · live</option>
+            <option value="simulated">Simulated</option>
+          </select>
+        </label>
+      </div>
+      <div className="flex items-stretch gap-3">
         {USE_MOCK_API && (
           <span
             className="flex h-10 items-center rounded-lg border border-dashed border-line-3 px-3 text-xs text-muted"
@@ -138,7 +133,7 @@ export function TripForm({ onSubmit, submitting }: TripFormProps) {
         <button
           type="submit"
           disabled={submitting}
-          className="h-10 cursor-pointer rounded-lg bg-accent px-4 text-sm font-semibold text-bg disabled:cursor-wait disabled:opacity-60"
+          className="h-10 flex-1 cursor-pointer rounded-lg bg-accent px-4 text-sm font-semibold text-bg disabled:cursor-wait disabled:opacity-60"
         >
           {submitting ? 'Planning…' : 'Plan route'}
         </button>

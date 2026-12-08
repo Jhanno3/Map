@@ -29,19 +29,52 @@ describe('buildLayers', () => {
       'checkpoints',
       'places',
       'place-labels',
+      'truck-icon',
       'truck-real',
     ]);
   });
 
   it('labels the simulated truck where the simulator has it (FR-034)', () => {
-    const layers = buildLayers(base, {
+    const driving = { ...base, trip: { ...trip, status: 'driving' as const } };
+    const layers = buildLayers(driving, {
       timeMs: trip.departureMs,
       isLive: true,
-      truck: { position: [-100, 35], mile: 123.4 },
+      truck: { position: [-100, 35], mile: 123.4, heading: 30 },
     });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const [label] = (layers.find((l) => l.id === 'truck-real')!.props as any).data;
     expect(label).toEqual({ position: [-100, 35], text: 'Truck · mi 123' });
+  });
+
+  it('says the truck is waiting before the trip starts', () => {
+    const layers = buildLayers(base, { timeMs: trip.departureMs, isLive: true });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const [label] = (layers.find((l) => l.id === 'truck-real')!.props as any).data;
+    expect(label.text).toBe('Truck · waiting to start');
+  });
+
+  it('draws a truck icon lying on the map and facing the road', () => {
+    const truck = { position: [-100, 35] as [number, number], mile: 12, heading: 30 };
+    const layer = buildLayers(base, { timeMs: trip.departureMs, isLive: true, truck }).find(
+      (l) => l.id === 'truck-icon',
+    )!;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const props = layer.props as any;
+    expect(props.data).toEqual([truck]);
+    expect(props.getPosition(truck)).toEqual([-100, 35]);
+    expect(props.getAngle(truck)).toBe(-30); // deck.gl turns counter-clockwise
+    expect(props.getIcon(truck).url).toMatch(/^data:image\/svg\+xml/);
+    expect(props.billboard).toBe(false);
+  });
+
+  it('puts the truck on the server position, facing north, without a marker', () => {
+    const layer = buildLayers(base, { timeMs: trip.departureMs, isLive: true }).find(
+      (l) => l.id === 'truck-icon',
+    )!;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    expect((layer.props as any).data).toEqual([
+      { position: trip.truckPosition, mile: trip.progressMiles, heading: 0 },
+    ]);
   });
 
   it('rings the checkpoints whose level changed (FR-025j)', () => {

@@ -18,6 +18,8 @@ interface TripControlsProps {
   pending: boolean;
   error: Error | null;
   gpsError: string | null;
+  /** on the road: a card floating over the map's top-left corner (stacked above it on phones) */
+  floating?: boolean;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -40,6 +42,7 @@ export function TripControls({
   pending,
   error,
   gpsError,
+  floating = false,
 }: TripControlsProps) {
   const action = primaryAction(trip.status);
   const hint = pauseHint(trip);
@@ -48,7 +51,14 @@ export function TripControls({
     trip.alternatives.length > 0 && (trip.status === 'driving' || trip.status === 'blocked');
 
   return (
-    <section aria-label="Trip controls" className="flex flex-col gap-3">
+    <section
+      aria-label="Trip controls"
+      className={`flex flex-col gap-3 ${
+        floating
+          ? 'md:absolute md:top-3 md:left-3 md:z-10 md:max-h-[calc(100%-1.5rem)] md:w-[320px] md:overflow-y-auto md:rounded-xl md:shadow-[0_8px_28px_rgba(0,0,0,.55)]'
+          : ''
+      }`}
+    >
       <Panel className="flex flex-col gap-3 px-4 py-3.5">
         <div className="flex items-center justify-between gap-3">
           <span
@@ -136,7 +146,7 @@ export function TripControls({
       {error && <ErrorBanner message={error.message} />}
       {offering && <AlternativesPanel trip={trip} rules={rules} send={send} pending={pending} />}
       {trip.clockMode === 'simulated' && trip.status !== 'completed' && (
-        <SimulatorPanel trip={trip} />
+        <SimulatorPanel trip={trip} collapsible={floating} />
       )}
     </section>
   );
