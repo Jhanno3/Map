@@ -6,8 +6,10 @@ import pytest
 
 from trips.domain.errors import ProviderError, TripNotFound
 from trips.domain.models import GeoPoint, Location, TripStatus, UpdateReason
+from trips.domain.region import MAX_CELLS
 from trips.dtos.requests import PlaceRequest, PlanTripRequest
 from trips.services.geocode import GeocodePlaces
+from trips.services.heatmap_service import HeatmapService
 from trips.services.plan_trip import GetTrip, PlanTrip
 from trips.services.route_planner import RoutePlanner
 from trips.services.trip_evaluator import TripEvaluator
@@ -17,6 +19,7 @@ from trips.tests.services.fakes import (
     FakeRouting,
     FakeWeather,
     FixedClock,
+    InMemoryHeatmaps,
     InMemoryTrips,
     calm,
     candidate,
@@ -36,8 +39,21 @@ def request() -> PlanTripRequest:
     )
 
 
-def use_case(routing: FakeRouting, weather: FakeWeather, trips: InMemoryTrips) -> PlanTrip:
-    return PlanTrip(RoutePlanner(routing), TripEvaluator(weather), trips, FixedClock(NOW))
+def use_case(
+    routing: FakeRouting,
+    weather: FakeWeather,
+    trips: InMemoryTrips,
+    heatmaps: InMemoryHeatmaps | None = None,
+    heatmap_weather: FakeWeather | None = None,
+) -> PlanTrip:
+    return PlanTrip(
+        RoutePlanner(routing),
+        TripEvaluator(weather),
+        HeatmapService(heatmap_weather or FakeWeather(calm())),  # its own calls, apart
+        trips,
+        heatmaps or InMemoryHeatmaps(trips),
+        FixedClock(NOW),
+    )
 
 
 def test_a_planned_trip_is_saved_with_status_planned_and_weather_update_zero() -> None:
@@ -121,3 +137,35 @@ def test_geocode_returns_places_and_skips_too_short_text() -> None:
     result = service.execute("  Denver   CO ")
     assert [(r.label, r.lat, r.lon) for r in result.results] == [(denver.label, 39.74, -104.98)]
     assert geocoding.queries == ["Denver CO"]
+
+
+def test_the_plan_saves_the_region_heatmap_of_weather_update_zero() -> None:
+    trips = InMemoryTrips()
+    heatmaps = InMemoryHeatmaps(trips)
+    routing = FakeRouting(main=[candidate(0.0), candidate(1.5), candidate(-1.5)])
+
+    response = use_case(routing, FakeWeather(calm()), trips, heatmaps).execute(request())
+
+    update_id = response.weather_updates[0].id
+    heatmap = heatmaps.get(response.id)
+    assert heatmap is not None
+    assert heatmap.weather_update_id == update_id
+    assert heatmap.hours == 49
+    assert len(heatmap.grid.cells) <= MAX_CELLS
+    for route in trips.trips[response.id].routes:  # the region covers every route
+        cells = set(heatmap.grid.cells)
+        assert all(heatmap.grid.index_of(p) in cells for p in route.profile.line)
+
+
+def test_a_heatmap_failure_does_not_fail_the_plan() -> None:
+    trips = InMemoryTrips()
+    heatmaps = InMemoryHeatmaps(trips)
+    routing = FakeRouting(main=[candidate(0.0), candidate(1.5)])
+    down = FakeWeather(calm(), fail=True)
+
+    response = use_case(
+        routing, FakeWeather(calm()), trips, heatmaps, heatmap_weather=down
+    ).execute(request())
+
+    assert response.id in trips.trips
+    assert heatmaps.get(response.id) is None

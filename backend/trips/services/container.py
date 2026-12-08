@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from trips.services.geocode import GeocodePlaces
+from trips.services.get_heatmap import GetHeatmap
 from trips.services.plan_trip import GetTrip, PlanTrip
 from trips.services.risk_rules_service import RiskRulesService
 
@@ -16,5 +17,6 @@ from trips.services.risk_rules_service import RiskRulesService
 class Services:
     plan_trip: PlanTrip
     get_trip: GetTrip
+    get_heatmap: GetHeatmap
     geocode: GeocodePlaces
     risk_rules: RiskRulesService

@@ -118,6 +118,15 @@ def test_failures_become_a_provider_error(responses: list[httpx.Response | Excep
 
 
 @respx.mock
+def test_the_free_usage_limit_says_to_try_again_later() -> None:
+    respx.get(OPEN_METEO_URL).mock(
+        return_value=httpx.Response(429, json={"error": True, "reason": "Minutely API limit"})
+    )
+    with pytest.raises(ProviderError, match="free usage limit; try again in a minute"):
+        weather().hourly([DENVER], START, END)
+
+
+@respx.mock
 def test_an_unknown_unit_is_an_error_not_a_guess() -> None:
     body = load_fixture("open_meteo_single_metric.json")
     body["hourly_units"]["snowfall"] = "furlongs"

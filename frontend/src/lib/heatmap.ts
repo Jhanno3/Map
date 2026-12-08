@@ -3,7 +3,9 @@
  * Bytes -> one RGBA image per hour, pre-rendered once so the timeline only swaps images.
  */
 import type { HeatmapDTO, HeatVariable, RiskLevelValue, RiskRulesDTO } from '@/api/types';
-import { bandsFor, heatPalette, levelForValue, type Rgba } from '@/lib/riskLevels';
+import { valueLookup } from '@/lib/heatScale';
+import { smoothFrame } from '@/lib/heatSmooth';
+import { heatPalette, type Rgba } from '@/lib/riskLevels';
 
 export const NO_DATA = 255;
 const HOUR_MS = 3_600_000;
@@ -25,6 +27,8 @@ export function maskedCells(mask: Uint8Array, rows: number, cols: number): numbe
 }
 
 export interface DecodedHeatmap {
+  /** when its weather update was issued; picks which heatmap a time uses (FR-023) */
+  issuedMs: number;
   framesStartMs: number;
   hours: number;
   rows: number;
@@ -34,7 +38,7 @@ export interface DecodedHeatmap {
   layers: Record<HeatVariable, { bytes: Uint8Array; scale: number; offset: number }>;
 }
 
-export function decodeHeatmap(dto: HeatmapDTO): DecodedHeatmap {
+export function decodeHeatmap(dto: HeatmapDTO, issuedMs: number): DecodedHeatmap {
   const { rows, cols, west, south, east, north } = dto.grid;
   const decodeLayer = (v: HeatVariable) => ({
     bytes: decodeBase64(dto.layers[v].data),
@@ -42,6 +46,7 @@ export function decodeHeatmap(dto: HeatmapDTO): DecodedHeatmap {
     offset: dto.layers[v].offset,
   });
   return {
+    issuedMs,
     framesStartMs: Date.parse(dto.frames_start),
     hours: dto.hours,
     rows,
@@ -57,23 +62,37 @@ export function decodeHeatmap(dto: HeatmapDTO): DecodedHeatmap {
   };
 }
 
+/**
+ * The heatmap a time uses (FR-023): the latest update issued at or before it, so the past keeps
+ * the forecast the driver had then and the future uses the newest. `heatmaps` is oldest first.
+ */
+export function heatmapFor<T extends { issuedMs: number }>(
+  heatmaps: T[],
+  timeMs: number,
+): T | null {
+  let chosen: T | null = heatmaps[0] ?? null;
+  for (const h of heatmaps) if (h.issuedMs <= timeMs) chosen = h;
+  return chosen;
+}
+
 /** Hour frame for a time, or null when the time is outside the forecast (FR-025i). */
 export function frameIndexAt(heatmap: DecodedHeatmap, timeMs: number): number | null {
   const index = Math.floor((timeMs - heatmap.framesStartMs) / HOUR_MS);
   return index >= 0 && index < heatmap.hours ? index : null;
 }
 
-/** Level of one cell value for the chosen variable. */
-function levelOf(
-  rules: RiskRulesDTO,
+/** Pixel color for every byte of the chosen layer; null = nothing drawn (no data). */
+function colorLookup(
+  heatmap: DecodedHeatmap,
   variable: HeatVariable,
-  byte: number,
-  scale: number,
-  offset: number,
-): RiskLevelValue | null {
-  if (byte === NO_DATA) return null;
-  if (variable === 'risk') return byte as RiskLevelValue;
-  return levelForValue(bandsFor(rules, variable), byte * scale + offset);
+  rules: RiskRulesDTO,
+): (Rgba | null)[] {
+  const { scale, offset } = heatmap.layers[variable];
+  if (variable !== 'risk') return valueLookup(rules, variable, scale, offset);
+  const palette = heatPalette(rules); // Low is a faint tint: worse levels stand out
+  return Array.from({ length: 256 }, (_, byte) =>
+    byte >= 1 && byte <= 5 ? palette[byte as RiskLevelValue] : null,
+  );
 }
 
 /** RGBA pixels (top row = north) for one frame. */
@@ -82,42 +101,73 @@ export function frameRgba(
   variable: HeatVariable,
   frame: number,
   rules: RiskRulesDTO,
+  lookup: (Rgba | null)[] = colorLookup(heatmap, variable, rules),
 ): Uint8ClampedArray<ArrayBuffer> {
   const { rows, cols, cells } = heatmap;
-  const { bytes, scale, offset } = heatmap.layers[variable];
-  const palette = heatPalette(rules);
+  const { bytes } = heatmap.layers[variable];
   const pixels = new Uint8ClampedArray(new ArrayBuffer(rows * cols * 4));
   const base = frame * cells.length;
   cells.forEach((k, c) => {
-    const level = levelOf(rules, variable, bytes[base + c]!, scale, offset);
-    if (level === null) return;
-    const color: Rgba = palette[level];
+    const color = lookup[bytes[base + c]!];
+    if (!color) return;
     const row = Math.floor(k / cols);
     const col = k % cols;
-    const p = ((rows - 1 - row) * cols + col) * 4;
-    pixels.set(color, p);
+    pixels.set(color, ((rows - 1 - row) * cols + col) * 4);
   });
   return pixels;
 }
 
-/** Pre-renders every hour into a canvas. Returns [] where canvas is unavailable (tests). */
+/** The largest value of a layer in one frame (its units), or null when the frame has no data. */
+export function frameMax(
+  heatmap: DecodedHeatmap,
+  variable: HeatVariable,
+  frame: number,
+): number | null {
+  const { bytes, scale, offset } = heatmap.layers[variable];
+  const count = heatmap.cells.length;
+  let max: number | null = null;
+  for (let c = frame * count; c < (frame + 1) * count; c++) {
+    const byte = bytes[c]!;
+    if (byte !== NO_DATA) max = Math.max(max ?? -Infinity, byte * scale + offset);
+  }
+  return max;
+}
+
+/** The hour with the most of a variable over the whole forecast; null when it never goes above 0. */
+export function peakHour(
+  heatmap: DecodedHeatmap,
+  variable: HeatVariable,
+): { timeMs: number; value: number } | null {
+  let best: { timeMs: number; value: number } | null = null;
+  for (let h = 0; h < heatmap.hours; h++) {
+    const value = frameMax(heatmap, variable, h);
+    if (value !== null && value > 0 && (best === null || value > best.value)) {
+      best = { timeMs: heatmap.framesStartMs + h * HOUR_MS, value };
+    }
+  }
+  return best;
+}
+
+/** Pre-renders every hour, smoothed, into a canvas. Returns [] where canvas is unavailable (tests). */
 export function renderFrames(
   heatmap: DecodedHeatmap,
   variable: HeatVariable,
   rules: RiskRulesDTO,
 ): HTMLCanvasElement[] {
   const frames: HTMLCanvasElement[] = [];
+  const lookup = colorLookup(heatmap, variable, rules);
   for (let h = 0; h < heatmap.hours; h++) {
+    const { pixels, width, height } = smoothFrame(
+      frameRgba(heatmap, variable, h, rules, lookup),
+      heatmap.rows,
+      heatmap.cols,
+    );
     const canvas = document.createElement('canvas');
-    canvas.width = heatmap.cols;
-    canvas.height = heatmap.rows;
+    canvas.width = width;
+    canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (!ctx) return [];
-    ctx.putImageData(
-      new ImageData(frameRgba(heatmap, variable, h, rules), heatmap.cols, heatmap.rows),
-      0,
-      0,
-    );
+    ctx.putImageData(new ImageData(pixels, width, height), 0, 0);
     frames.push(canvas);
   }
   return frames;

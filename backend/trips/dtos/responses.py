@@ -157,3 +157,36 @@ class GeocodeResultsDTO:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+@dataclass(frozen=True, slots=True)
+class HeatmapGridDTO:
+    west: float
+    south: float
+    east: float
+    north: float
+    rows: int
+    cols: int
+    cell_deg: float
+
+
+@dataclass(frozen=True, slots=True)
+class HeatmapLayerDTO:
+    data: str  # base64 uint8[hours * cells], hour-major
+    scale: float
+    offset: float
+
+
+@dataclass(frozen=True, slots=True)
+class HeatmapResponseDTO:
+    """contracts/api.md HeatmapResponse."""
+
+    weather_update_id: str
+    frames_start: str
+    hours: int
+    grid: HeatmapGridDTO
+    mask: str  # base64 bitset of rows * cols bits, least significant bit first
+    layers: dict[str, HeatmapLayerDTO]
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)

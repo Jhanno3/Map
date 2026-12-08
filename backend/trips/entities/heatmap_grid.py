@@ -1,4 +1,4 @@
-"""`trips_heatmap_grid`: one update's corridor grid (data-model.md §2). Database schema only."""
+"""`trips_heatmap_grid`: one update's heatmap grid (data-model.md §2). Database schema only."""
 
 from django.db import models
 
@@ -11,7 +11,7 @@ class HeatmapGridEntity(models.Model):
         related_name="heatmap",
     )
     meta = models.JSONField()  # bbox, rows, cols, cell_deg, frames_start, hours, scales/offsets
-    mask = models.BinaryField()  # bitset of cells inside the corridor
+    mask = models.BinaryField()  # bitset of the cells with data
     risk = models.BinaryField()  # uint8, hours x cells
     wind = models.BinaryField()
     rain = models.BinaryField()

@@ -86,6 +86,8 @@ export interface TripView {
   forecastLimitMs: number;
   forecastLimitMile: number;
   latestWeatherUpdateId: string | null;
+  /** every weather update, oldest first (FR-023: older heatmaps stay usable) */
+  weatherUpdates: { id: string; issuedMs: number }[];
   /** The server's explanation when fewer than 3 routes exist. */
   routeNotice: string | null;
 }
@@ -194,6 +196,9 @@ export function mapTrip(dto: TripDTO): TripView {
     forecastLimitMs: Date.parse(dto.forecast_limit.at),
     forecastLimitMile: dto.forecast_limit.mile,
     latestWeatherUpdateId: updates.length > 0 ? updates[updates.length - 1]!.id : null,
+    weatherUpdates: updates
+      .map((u) => ({ id: u.id, issuedMs: Date.parse(u.issued_at) }))
+      .sort((a, b) => a.issuedMs - b.issuedMs),
     routeNotice: dto.route_notice ?? null,
   };
 }

@@ -42,7 +42,7 @@ Each decision lists what was chosen, why, and what was rejected.
 - **Must verify in the adapter tests**: the unit of `snowfall` when `precipitation_unit=inch`.
   The adapter converts to inches/hour explicitly and has a fixture test for it (Constitution I.e).
 - **Budget**: the free tier counts each location as part of the usage. The heatmap grid is **capped at
-  ~400 cells** (R6), and results are cached by `(lat rounded to 0.1°, lon rounded to 0.1°, forecast hour)`.
+  200 cells** (R6), and results are cached by `(lat rounded to 0.1°, lon rounded to 0.1°, forecast hour)`.
 - **Rejected**: OpenWeatherMap (hourly forecast for many points needs many calls or paid plans),
   NWS api.weather.gov (US-only gridpoints, a 2-step lookup per point, and harder unit handling).
 
@@ -74,17 +74,22 @@ Each decision lists what was chosen, why, and what was rejected.
 
 ## R6. Heatmap data: backend-computed grid → client-rendered frames
 
-- **Corridor**: the union of a buffer (default 30 mi) around all 3 routes. The grid is regular in lat/lon, and
-  the cell size is chosen so **≤ ~400 cells** fall inside the corridor (cell size between 0.1° and 0.5°).
+- **Region** (Q16): the bounding box of all 3 routes plus a margin of 35% of the trip's larger side (1° to 3°),
+  so the heatmap shows the weather of the states the trip crosses. The grid is regular in lat/lon, aligned to
+  its cell size, and the cell size (0.1° to 2.0° in 0.05° steps) is the finest giving **≤ 200 cells**.
+  Dallas → Denver: 1.05° cells, 13 × 15. The budget was first ≤ ~400 cells. It was lowered because
+  Open-Meteo's free tier counts each location as one call (600 a minute), and 400 cells plus the
+  checkpoints let only one plan a minute through. The heatmap first covered a 30-mile corridor around
+  the routes; it was widened at the user's request.
 - **Per weather update**, the backend fetches the 49 hourly frames for all cells (in chunks of locations) and returns
   them as **compact arrays**: for each variable (`risk`, `wind`, `rain`, `snow`), a base64 `Uint8Array` of length
   `49 × cells`.
   - `risk` holds the combined level 1–5 for the trip's load, **computed on the backend with the same domain rules**
     (Constitution I.a: there is no second copy of the risk rules in the frontend).
   - Wind/rain/snow are quantized to uint8 with a scale and offset given in the payload.
-  - Typical payload is about 80 KB before gzip.
+  - Typical payload is about 40–80 KB before gzip (78 KB measured at 305 cells).
 - **Client**: when the heatmap data arrives, it pre-renders **all 49 frames × the active variable** into
-  `ImageBitmap`s (a small canvas, one pixel per cell, smoothed when scaled up, with a corridor mask). Moving the
+  `ImageBitmap`s (a small canvas, one pixel per cell, smoothed when scaled up, with a mask of the cells with data). Moving the
   timeline then only swaps which image the `BitmapLayer` shows. There is **no computation and no network per step**
   (FR-023, SC-003).
 - **Frames from earlier updates are kept** (FR-023): the frame used for time *t* comes from the latest update issued

@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from trips.domain.errors import ProviderError
+from trips.domain.heatmap import HeatmapGrid
 from trips.domain.models import (
     ForecastSeries,
     GeoPoint,
@@ -115,3 +116,22 @@ class FixedClock:
 
     def now(self) -> datetime:
         return self.at
+
+
+@dataclass
+class InMemoryHeatmaps:
+    """Heatmaps by update id; `trips` resolves which updates belong to which trip."""
+
+    trips: InMemoryTrips
+    heatmaps: dict[str, HeatmapGrid] = field(default_factory=dict)
+
+    def save(self, heatmap: HeatmapGrid) -> None:
+        self.heatmaps[heatmap.weather_update_id] = heatmap
+
+    def get(self, trip_id: str, update_id: str | None = None) -> HeatmapGrid | None:
+        trip = self.trips.get(trip_id)
+        if trip is None:
+            return None
+        updates = sorted(trip.weather_updates, key=lambda u: u.issued_at, reverse=True)
+        ids = [u.id for u in updates if update_id in (None, u.id)]
+        return next((self.heatmaps[i] for i in ids if i in self.heatmaps), None)

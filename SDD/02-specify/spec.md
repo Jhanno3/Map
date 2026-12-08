@@ -60,7 +60,7 @@ stands out. Clicking a checkpoint shows its details, and selecting a route highl
 
 ### User Story 3 — Weather heatmap with a 0–48 h slider (Priority: P1)
 
-The driver sees a weather heatmap over the trip corridor and moves a slider from hour 0 to hour 48
+The driver sees a weather heatmap over the region of the trip and moves a slider from hour 0 to hour 48
 to see how conditions change.
 
 **Why this priority**: The brief requires it, and it is the main test of "smoothness and performance".
@@ -70,8 +70,8 @@ loading spinner, no network call and no visible stutter.
 
 **Acceptance Scenarios**:
 
-1. **Given** a planned trip, **When** the heatmap is turned on, **Then** a heatmap covers the area around
-   all 3 routes (the corridor) for the selected hour.
+1. **Given** a planned trip, **When** the heatmap is turned on, **Then** a heatmap covers the whole region
+   of the trip (the states its routes cross, around all 3 routes) for the selected hour (Q16).
 2. **Given** the slider, **When** the driver drags it, **Then** the heatmap updates continuously and
    immediately, with no new data request per step.
 3. **Given** a slider position, **When** it changes, **Then** the label shows both the offset (for example "+14 h") and
@@ -239,7 +239,7 @@ resume, and check that the ETAs have shifted and the weather and risk were reloa
 
 - **FR-021**: The map MUST show all routes (recommended emphasized), risk-colored route lines, checkpoint
   markers with ETA/weather/risk/reason popups, origin/destination markers, a legend and route summaries.
-- **FR-022**: The heatmap MUST cover the corridor around all 3 routes and offer hourly frames for the
+- **FR-022**: The heatmap MUST cover the region of the trip (the bounding box of all 3 routes plus a margin, Q16) and offer hourly frames for the
   **48 hours after the last weather update**. At planning time, the update time is the departure time.
 - **FR-023**: All 49 hourly heatmap frames (hours 0–48 after the update) MUST be loaded together once per weather
   update, so moving the timeline never waits on the network. Frames from earlier updates are kept, so the grey (past)
@@ -306,7 +306,7 @@ resume, and check that the ETAs have shifted and the weather and risk were reloa
 - **PauseEvent**: start time, end time, position, trigger (manual or automatic).
 - **TimelineState** *(UI only)*: departure time, live time, selected time, expected arrival time,
   live/away mode. It is not stored.
-- **HeatmapGrid**: corridor bounds, cell size and 49 hourly frames of values per cell.
+- **HeatmapGrid**: region bounds, cell size and 49 hourly frames of values per cell.
 
 ---
 

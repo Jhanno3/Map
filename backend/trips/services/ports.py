@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Protocol
 
+from trips.domain.heatmap import HeatmapGrid
 from trips.domain.models import ForecastSeries, GeoPoint, Location, RouteCandidate, Trip
 
 
@@ -44,6 +45,16 @@ class TripRepository(Protocol):
     def save(self, trip: Trip) -> None: ...
 
     def get(self, trip_id: str) -> Trip | None: ...
+
+
+class HeatmapRepository(Protocol):
+    def save(self, heatmap: HeatmapGrid) -> None:
+        """Store the heatmap of a weather update that is already saved with its trip."""
+        ...
+
+    def get(self, trip_id: str, update_id: str | None = None) -> HeatmapGrid | None:
+        """The heatmap of one of the trip's updates; without `update_id`, the latest update's."""
+        ...
 
 
 class Clock(Protocol):

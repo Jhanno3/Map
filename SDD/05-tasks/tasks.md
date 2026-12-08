@@ -137,35 +137,49 @@ All of this is pure Python with no Django imports. Every module is test-first.
 
 ## Phase 5 — User Story 3: Heatmap + whole-trip timeline (P1)
 
-**Goal**: a corridor heatmap for 48 h after each update, and a whole-trip timeline with the live point, grey/blue/no-forecast parts, a shadow truck and Back to live, all with no network per step.
+**Goal**: a regional heatmap for 48 h after each update, and a whole-trip timeline with the live point, grey/blue/no-forecast parts, a shadow truck and Back to live, all with no network per step.
 **Independent test**: drag the timeline from start to end. The heatmap and shadow truck move together, with 0 network requests and no stutter.
 
 ### Backend
-- [ ] T057 🧪 [US3] `be/tests/domain/test_corridor.py`: the buffer around routes, the cell size grows until ≤ 400 cells, the mask covers the routes, row-major indexing
-- [ ] T058 [US3] `be/domain/corridor.py`: make T057 pass
-- [ ] T059 🧪 [US3] `be/tests/services/test_heatmap_service.py` with a fake weather provider: 49 frames, `risk` computed with the **domain classifier** for the trip's load, uint8 quantization + 255 = no data, chunking of locations
-- [ ] T060 [US3] `be/services/heatmap_service.py` + saving the grid per weather update; call it from `plan_trip`
-- [ ] T061 [US3] `GET /trips/{id}/heatmap?update=` controller + base64 encoding. 🧪 API test for the shape (contracts/api.md HeatmapResponse)
-- [ ] T062 [US3] Add `forecast_limit {at, mile}` and `schedule.knots` to TripResponse (FR-025h). 🧪 mapper test
+- [x] T057 🧪 [US3] `be/tests/domain/test_region.py`: the region around the routes (box + margin), the cell size grows until ≤ 200 cells, row-major indexing
+- [x] T058 [US3] `be/domain/region.py`: make T057 pass
+- [x] T059 🧪 [US3] `be/tests/services/test_heatmap_service.py` with a fake weather provider: 49 frames, `risk` computed with the **domain classifier** for the trip's load, uint8 quantization + 255 = no data, chunking of locations
+- [x] T060 [US3] `be/services/heatmap_service.py` + saving the grid per weather update; call it from `plan_trip`
+- [x] T061 [US3] `GET /trips/{id}/heatmap?update=` controller + base64 encoding. 🧪 API test for the shape (contracts/api.md HeatmapResponse)
+- [x] T062 [US3] Add `forecast_limit {at, mile}` and `schedule.knots` to TripResponse (FR-025h). 🧪 mapper test
 
 ### Frontend
-- [ ] T063 🧪 [P] [US3] `fe/lib/progress.test.ts` using the **same** `progress_cases.json` fixture as T017
-- [ ] T064 [P] [US3] `fe/lib/progress.ts`: `metersAtTime`, `pointAtMeters` (binary search). Makes T063 pass
-- [ ] T065 🧪 [P] [US3] `fe/lib/heatmapFrames.test.ts`: base64 → bytes, the mask applied, the color scale per variable, 255 → transparent
-- [ ] T066 [P] [US3] `fe/lib/heatmapFrames.ts`: pre-render 49 `ImageBitmap`s per variable (OffscreenCanvas when available)
-- [ ] T067 [US3] `fe/hooks/useHeatmap.ts`: loads every weather update not yet loaded, keeps old ones, and has `frameFor(time)` = the latest update issued ≤ time (FR-023)
-- [ ] T068 [US3] `fe/state/timelineStore.ts`: `liveTime` (a 1 s ticker), `selectedTime`, `isLive`, `backToLive()`, using a transient subscription API for the map. 🧪 store test
-- [ ] T069 [US3] `fe/features/map/layers/heatmapLayer.ts`: a `BitmapLayer` whose `image` swaps from the store subscription without a React re-render, plus a variable toggle (risk/wind/rain/snow) (FR-024)
-- [ ] T070 [US3] `fe/features/map/layers/trucksLayer.ts`: the real truck (FR-025d) + the shadow truck (a different color, semi-transparent, only when `!isLive`) (FR-025c)
-- [ ] T071 [US3] `fe/features/timeline/Timeline.tsx`:
+- [x] T063 🧪 [P] [US3] `fe/lib/progress.test.ts` using the **same** `progress_cases.json` fixture as T017
+- [x] T064 [P] [US3] `fe/lib/progress.ts`: `metersAtTime`, `pointAtMeters` (binary search). Makes T063 pass
+- [x] T065 🧪 [P] [US3] `fe/lib/heatmapFrames.test.ts`: base64 → bytes, the mask applied, the color scale per variable, 255 → transparent
+- [x] T066 [P] [US3] `fe/lib/heatmapFrames.ts`: pre-render 49 `ImageBitmap`s per variable (OffscreenCanvas when available)
+- [x] T067 [US3] `fe/hooks/useHeatmap.ts`: loads every weather update not yet loaded, keeps old ones, and has `frameFor(time)` = the latest update issued ≤ time (FR-023)
+- [x] T068 [US3] `fe/state/timelineStore.ts`: `liveTime` (a 1 s ticker), `selectedTime`, `isLive`, `backToLive()`, using a transient subscription API for the map. 🧪 store test
+- [x] T069 [US3] `fe/features/map/layers/heatmapLayer.ts`: a `BitmapLayer` whose `image` swaps from the store subscription without a React re-render, plus a variable toggle (risk/wind/rain/snow) (FR-024)
+- [x] T070 [US3] `fe/features/map/layers/trucksLayer.ts`: the real truck (FR-025d) + the shadow truck (a different color, semi-transparent, only when `!isLive`) (FR-025c)
+- [x] T071 [US3] `fe/features/timeline/Timeline.tsx`:
   - whole-trip range, grey up to the live point, blue up to the forecast limit, hatched "no forecast yet" after it
   - the arrival mark and the "forecast to mile X" label
   - drag anywhere (pointer events + rAF throttle), offset + absolute time label, **Back to live**
   - the "no forecast for this time yet" message (FR-025–FR-025i)
   - 🧪 component test for the colors and Back to live
-- [ ] T072 [US3] Performance pass (SC-003, SC-003a): Profiler/DevTools check while dragging (0 requests, no long tasks); `React.memo` / selector fixes where needed; record the result in `SDD/04-plan/quickstart.md` §6
+- [x] T072 [US3] Performance pass (SC-003, SC-003a): Profiler/DevTools check while dragging (0 requests, no long tasks); `React.memo` / selector fixes where needed; record the result in `SDD/04-plan/quickstart.md` §6
 
 **Checkpoint**: the whole brief (US1–US3) is done. Commit, tag `v0.2-brief-complete`.
+> Built differently from the plan (2026-12-08):
+> - **Region, not corridor (Q16).** The heatmap covers the routes' bounding box plus a margin (35% of
+>   the trip's size, 1° to 3°), not a 30-mile band. The map fits that whole region once the heatmap loads.
+> - **Cell budget 200, not 400.** Open-Meteo's free tier counts each location as one call (600 a
+>   minute, 5,000 an hour). At 400 cells a plan cost ~510 calls and a second plan within a minute got
+>   HTTP 429. At 200 a plan costs ~300 calls. Dallas → Denver uses 1.05° cells (195 cells).
+> - The heatmap is built **in parallel** with the route evaluation, its cells fetched in chunks of
+>   100 locations in parallel. A heatmap failure never fails the plan: the trip is saved without one
+>   and `GET …/heatmap` answers 404.
+> - Batched cache writes are one database transaction (1.8 s → 0.03 s for ~200 keys on SQLite).
+> - T062 (`forecast_limit`, `schedule.knots`) already shipped in Phase 3.
+> - Frames are pre-rendered to `<canvas>` elements, not `ImageBitmap`s. The layers live in
+>   `features/map/layers.ts` and the frames in `lib/heatmap.ts`.
+> - Quantization rounds half up. The `risk` layer comes from exact values, so it never depends on it.
 
 ---
 
