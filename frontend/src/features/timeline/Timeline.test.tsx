@@ -63,4 +63,22 @@ describe('Timeline', () => {
     expect(useTimelineStore.getState().playing).toBe(true);
     expect(screen.getByRole('button', { name: 'Pause timeline' })).toBeInTheDocument();
   });
+
+  it('draws each pause as a band, an open one up to now (FR-036)', () => {
+    const { container } = render(
+      <Timeline
+        range={range}
+        forecastLimitMs={START + 48 * H}
+        forecastLimitMile={420}
+        pauses={[
+          { startMs: START, endMs: START + H, trigger: 'manual' },
+          { startMs: START + H, endMs: null, trigger: 'auto' },
+        ]}
+      />,
+    );
+    const bands = container.querySelectorAll('[data-part="pause"]');
+    expect(bands).toHaveLength(2);
+    expect(bands[0]).toHaveStyle({ left: '0.000%', width: '10.000%' });
+    expect(bands[1]).toHaveStyle({ left: '10.000%', width: '10.000%' }); // now is START + 2 h
+  });
 });

@@ -4,7 +4,9 @@ import type * as ReactModule from 'react';
 import type { ReactNode, Ref } from 'react';
 
 import { MapView } from '@/features/map/MapView';
+import { METERS_PER_MILE } from '@/lib/geo';
 import { useMapUiStore } from '@/state/mapUiStore';
+import { useSimulatorStore } from '@/state/simulatorStore';
 import { useTimelineStore } from '@/state/timelineStore';
 import { heatmapDto, rules, trip } from '@/test/fixtures';
 
@@ -129,5 +131,21 @@ describe('MapView', () => {
     expect(sw![1]).toBeLessThanOrEqual(s);
     expect(ne![0]).toBeGreaterThanOrEqual(e);
     expect(ne![1]).toBeGreaterThanOrEqual(n);
+  });
+
+  it('puts the truck where the simulator has it, for a simulated trip on the road', () => {
+    const simulated = { ...trip, clockMode: 'simulated' as const, status: 'driving' as const };
+    useSimulatorStore.getState().attach(simulated.id, trip.departureMs, 0, 0);
+    useSimulatorStore.getState().placeAt(42 * METERS_PER_MILE, Infinity);
+    render(<MapView trip={simulated} activeRoute={route} rules={rules} range={range} />, {
+      wrapper,
+    });
+    const [label] = layerProps('truck-real').data as unknown as { text: string }[];
+    expect(label!.text).toBe('Truck · mi 42');
+
+    act(() => useSimulatorStore.getState().placeAt(43 * METERS_PER_MILE, Infinity));
+    const [moved] = layerProps('truck-real').data as unknown as { text: string }[];
+    expect(moved!.text).toBe('Truck · mi 43');
+    useSimulatorStore.setState({ tripId: null, sim: null });
   });
 });

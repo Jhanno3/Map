@@ -54,7 +54,9 @@ describe('buildLayers', () => {
       { timeMs: trip.departureMs, isLive: true },
     ).find((l) => l.id === 'checkpoints-changed')!;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    expect((layer.props as any).data.map((c: { index: number }) => c.index)).toEqual([2]);
+    const props = layer.props as any;
+    expect(props.data.map((c: { index: number }) => c.index)).toEqual([2]);
+    expect(props.getPosition(props.data[0])).toEqual(changed.checkpoints[2]!.position);
   });
 
   it('draws offered alternatives dotted and pickable (FR-032)', () => {
@@ -71,6 +73,7 @@ describe('buildLayers', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const props = layer.props as any;
     expect(props.data).toEqual([alternative]);
+    expect(props.getPath(alternative)).toBe(alternative.path);
     props.onClick({ object: alternative });
     expect(picked).toBe('alt-1');
   });

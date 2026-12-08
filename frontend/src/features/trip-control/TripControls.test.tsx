@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { TripControls } from '@/features/trip-control/TripControls';
 import type { CommandInput } from '@/hooks/useTripCommands';
 import type { TripView } from '@/mappers/tripMapper';
+import { useMapUiStore } from '@/state/mapUiStore';
 import { rules, trip as planned } from '@/test/fixtures';
 
 const route = planned.routes[0]!;
@@ -84,6 +85,8 @@ describe('TripControls (T088)', () => {
       alternatives: [alternative],
     });
     expect(screen.getByRole('heading', { name: 'Routes from here' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^1\./ }));
+    expect(useMapUiStore.getState().viewedRouteId).toBe('alt-1');
     await userEvent.click(screen.getByRole('button', { name: 'Switch to 1' }));
     expect(send).toHaveBeenCalledWith({ command: 'select-route', routeId: 'alt-1' });
     await userEvent.click(screen.getByRole('button', { name: `Keep Route ${route.letter}` }));

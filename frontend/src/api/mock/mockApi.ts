@@ -42,7 +42,10 @@ const delay = () => new Promise((resolve) => setTimeout(resolve, LATENCY_MS));
 export async function planTrip(body: PlanTripRequest): Promise<TripDTO> {
   await delay();
   shiftMs = Date.parse(body.departure_at) - SAMPLE_DEPARTURE_MS;
-  lastTrip = shiftTimes(sampleTrip as unknown as TripDTO, shiftMs);
+  lastTrip = {
+    ...shiftTimes(sampleTrip as unknown as TripDTO, shiftMs),
+    clock_mode: body.clock_mode,
+  };
   return lastTrip;
 }
 
