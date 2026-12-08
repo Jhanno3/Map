@@ -1,5 +1,5 @@
 import type { MapboxOverlay } from '@deck.gl/mapbox';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Map, type MapRef } from 'react-map-gl/maplibre';
 
 import type { RiskRulesDTO } from '@/api/types';
@@ -36,6 +36,10 @@ export function MapView({ trip, activeRoute, rules, range }: MapViewProps) {
   const showHeatmap = useMapUiStore((s) => s.showHeatmap);
   const heatVariable = useMapUiStore((s) => s.heatVariable);
   const selectCheckpoint = useMapUiStore((s) => s.selectCheckpoint);
+  const viewRoute = useMapUiStore((s) => s.viewRoute);
+  // Hover lives here, not in the layers' input, so moving the pointer never rebuilds layers.
+  const [hoveredCheckpoint, setHoveredCheckpoint] = useState<number | null>(null);
+  const [pointer, setPointer] = useState(false);
   const { data: heatmap = null } = useHeatmap(
     trip?.id ?? null,
     trip?.latestWeatherUpdateId ?? null,
@@ -56,11 +60,22 @@ export function MapView({ trip, activeRoute, rules, range }: MapViewProps) {
             rules,
             selectedCheckpoint,
             onPickCheckpoint: selectCheckpoint,
+            onHoverCheckpoint: setHoveredCheckpoint,
+            onPickRoute: viewRoute,
             heatmap,
             heatFrames,
           }
         : null,
-    [trip, activeRoute, rules, selectedCheckpoint, selectCheckpoint, heatmap, heatFrames],
+    [
+      trip,
+      activeRoute,
+      rules,
+      selectedCheckpoint,
+      selectCheckpoint,
+      viewRoute,
+      heatmap,
+      heatFrames,
+    ],
   );
 
   // Time-dependent layers are pushed straight to deck.gl on every timeline change.
@@ -88,10 +103,10 @@ export function MapView({ trip, activeRoute, rules, range }: MapViewProps) {
     mapRef.current?.fitBounds([sw, ne], { padding: FIT_PADDING, duration: 800 });
   }, [trip]);
 
+  // A hovered checkpoint shows its popup; leaving it goes back to the clicked one.
+  const popupIndex = hoveredCheckpoint ?? selectedCheckpoint;
   const popupCheckpoint =
-    activeRoute && selectedCheckpoint !== null
-      ? activeRoute.checkpoints[selectedCheckpoint]
-      : undefined;
+    activeRoute && popupIndex !== null ? activeRoute.checkpoints[popupIndex] : undefined;
 
   return (
     <div className="relative h-[clamp(300px,calc(100dvh-286px),760px)] w-full overflow-hidden rounded-[14px] border border-line bg-[#141A21]">
@@ -100,14 +115,18 @@ export function MapView({ trip, activeRoute, rules, range }: MapViewProps) {
         mapStyle={MAP_STYLE}
         initialViewState={US_VIEW}
         attributionControl={{ compact: true }}
+        cursor={pointer ? 'pointer' : 'grab'}
         style={{ position: 'absolute', inset: 0 }}
       >
-        <DeckOverlay overlayRef={overlayRef} />
+        <DeckOverlay overlayRef={overlayRef} onPointerOver={setPointer} />
         {popupCheckpoint && (
           <CheckpointPopup
             checkpoint={popupCheckpoint}
             rules={rules}
-            onClose={() => selectCheckpoint(null)}
+            onClose={() => {
+              setHoveredCheckpoint(null);
+              selectCheckpoint(null);
+            }}
           />
         )}
       </Map>

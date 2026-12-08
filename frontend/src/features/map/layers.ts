@@ -3,6 +3,7 @@
  * heatmap frames), the time part from the timeline store on every tick (Constitution IV).
  */
 import type { Layer } from '@deck.gl/core';
+import { PathStyleExtension, type PathStyleExtensionProps } from '@deck.gl/extensions';
 import { BitmapLayer, PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers';
 
 import type { RiskRulesDTO } from '@/api/types';
@@ -20,6 +21,10 @@ const TEXT: Rgba = [230, 235, 240, 255];
 const ACCENT = '#4FB3D9';
 const SHADOW = '#F3C969';
 const FONT = 'IBM Plex Sans, system-ui, sans-serif';
+/** Ineligible routes (any No Travel mile) are dashed; dash and gap are in line widths. */
+const DASH: [number, number] = [2.5, 2];
+const SOLID: [number, number] = [0, 0];
+const dashed = new PathStyleExtension({ dash: true });
 
 export interface StaticLayerInput {
   trip: TripView;
@@ -27,6 +32,9 @@ export interface StaticLayerInput {
   rules: RiskRulesDTO;
   selectedCheckpoint: number | null;
   onPickCheckpoint: (index: number) => void;
+  /** hovering a checkpoint opens its popup too (spec US2 scenario 3); null = left it */
+  onHoverCheckpoint: (index: number | null) => void;
+  onPickRoute: (id: string) => void;
   heatmap: DecodedHeatmap | null;
   heatFrames: HTMLCanvasElement[] | null;
 }
@@ -41,18 +49,36 @@ interface Label {
   text: string;
 }
 
-function routeLayers(trip: TripView, active: RouteView, rules: RiskRulesDTO): Layer[] {
-  const others = trip.routes.filter((r) => r.id !== active.id);
+/**
+ * The viewed route is drawn on top with its risk colors; the others are dimmed and clickable.
+ * The recommended route stays brighter and wider even when another one is viewed (FR-021).
+ */
+function routeLayers(input: StaticLayerInput): Layer[] {
+  const { trip, activeRoute: active, rules, onPickRoute } = input;
+  // Recommended last so it draws over the other dimmed routes.
+  const others = trip.routes
+    .filter((r) => r.id !== active.id)
+    .sort((a, b) => Number(a.isRecommended) - Number(b.isRecommended));
   return [
-    new PathLayer<RouteView>({
+    new PathLayer<RouteView, PathStyleExtensionProps<RouteView>>({
       id: 'routes-other',
       data: others,
       getPath: (r) => r.path,
-      getColor: (r) => rgb(r.color, 115),
-      getWidth: 3,
+      getColor: (r) => rgb(r.color, r.isRecommended ? 200 : 115),
+      getWidth: (r) => (r.isRecommended ? 4.5 : 3),
       widthUnits: 'pixels',
       jointRounded: true,
       capRounded: true,
+      extensions: [dashed],
+      getDashArray: (r) => (r.eligible ? SOLID : DASH),
+      dashJustified: true,
+      pickable: true,
+      autoHighlight: true,
+      highlightColor: [255, 255, 255, 90],
+      onClick: (info) => {
+        if (info.object) onPickRoute(info.object.id);
+        return true;
+      },
     }),
     new PathLayer<RouteView>({
       id: 'route-active-casing',
@@ -64,7 +90,7 @@ function routeLayers(trip: TripView, active: RouteView, rules: RiskRulesDTO): La
       jointRounded: true,
       capRounded: true,
     }),
-    new PathLayer<SegmentView>({
+    new PathLayer<SegmentView, PathStyleExtensionProps<SegmentView>>({
       id: 'route-active-risk',
       data: active.segments,
       getPath: (s) => s.path,
@@ -73,12 +99,16 @@ function routeLayers(trip: TripView, active: RouteView, rules: RiskRulesDTO): La
       widthUnits: 'pixels',
       jointRounded: true,
       capRounded: true,
+      extensions: [dashed],
+      getDashArray: active.eligible ? SOLID : DASH,
+      dashJustified: true,
     }),
   ];
 }
 
 function checkpointLayer(input: StaticLayerInput): Layer {
-  const { activeRoute, rules, selectedCheckpoint, onPickCheckpoint, trip } = input;
+  const { activeRoute, rules, selectedCheckpoint, onPickCheckpoint, onHoverCheckpoint, trip } =
+    input;
   const small = trip.intervalMiles <= 10;
   return new ScatterplotLayer<CheckpointView>({
     id: 'checkpoints',
@@ -97,6 +127,9 @@ function checkpointLayer(input: StaticLayerInput): Layer {
     onClick: (info) => {
       if (info.object) onPickCheckpoint(info.object.index);
       return true;
+    },
+    onHover: (info) => {
+      onHoverCheckpoint(info.object?.index ?? null);
     },
     updateTriggers: { getRadius: selectedCheckpoint, getLineColor: selectedCheckpoint },
   });
@@ -223,7 +256,7 @@ function truckLayers(input: StaticLayerInput, time: TimeLayerInput): Layer[] {
 export function buildLayers(input: StaticLayerInput, time: TimeLayerInput): Layer[] {
   return [
     ...heatmapLayer(input, time),
-    ...routeLayers(input.trip, input.activeRoute, input.rules),
+    ...routeLayers(input),
     checkpointLayer(input),
     ...placeLayers(input.trip),
     ...truckLayers(input, time),

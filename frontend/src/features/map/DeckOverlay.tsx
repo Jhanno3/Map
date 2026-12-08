@@ -2,8 +2,14 @@ import { MapboxOverlay } from '@deck.gl/mapbox';
 import { type RefObject, useEffect } from 'react';
 import { useControl } from 'react-map-gl/maplibre';
 
+interface DeckOverlayProps {
+  overlayRef: RefObject<MapboxOverlay | null>;
+  /** true while the pointer is over something pickable (a route or a checkpoint) */
+  onPointerOver?: (overPickable: boolean) => void;
+}
+
 /** Mounts deck.gl over MapLibre (overlaid canvas, camera-synced) and hands the overlay to the parent. */
-export function DeckOverlay({ overlayRef }: { overlayRef: RefObject<MapboxOverlay | null> }) {
+export function DeckOverlay({ overlayRef, onPointerOver }: DeckOverlayProps) {
   const overlay = useControl<MapboxOverlay>(() => new MapboxOverlay({ interleaved: false }));
   useEffect(() => {
     overlayRef.current = overlay;
@@ -11,5 +17,8 @@ export function DeckOverlay({ overlayRef }: { overlayRef: RefObject<MapboxOverla
       overlayRef.current = null;
     };
   }, [overlay, overlayRef]);
+  useEffect(() => {
+    overlay.setProps({ onHover: (info) => onPointerOver?.(Boolean(info.picked)) });
+  }, [overlay, onPointerOver]);
   return null;
 }
