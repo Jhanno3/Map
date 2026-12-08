@@ -251,14 +251,30 @@ All of this is pure Python with no Django imports. Every module is test-first.
 
 ## Phase 7 — Polish, deployment & deliverables
 
-- [ ] T091 [P] Accessibility pass: keyboard-operable timeline (arrow keys = ±1 h), color contrast of risk colors, text labels next to colors
-- [ ] T092 [P] Responsive layout (sidebar collapses on narrow screens)
-- [ ] T093 [P] `backend/Dockerfile` (gunicorn + whitenoise), `render.yaml`, Neon `DATABASE_URL`, production CORS/ALLOWED_HOSTS
+- [x] T091 [P] Accessibility pass: keyboard-operable timeline (arrow keys = ±1 h), color contrast of risk colors, text labels next to colors
+- [x] T092 [P] Responsive layout (sidebar collapses on narrow screens)
+- [x] T093 [P] `backend/Dockerfile` (gunicorn + whitenoise), `render.yaml`, Neon `DATABASE_URL`, production CORS/ALLOWED_HOSTS
 - [ ] T094 [P] Vercel project for `frontend/` with `VITE_API_BASE_URL`
 - [ ] T095 Deploy, then run the quickstart demo script against the hosted URLs and fix what breaks
 - [ ] T096 `README.md`: CI + SonarCloud badges (quality gate, coverage, maintainability), overview, architecture diagram (layers), rule interpretations (link to `SDD/03-clarify/clarifications.md`), provider choices, setup, tests, known limits (GPS only while the page is open), and the hosted link
 - [ ] T097 Final quality gate: ruff, mypy, lint-imports, pytest, eslint, tsc and vitest all green in CI; **SonarCloud quality gate passed** with 0 open issues on new code and the hotspots reviewed; remove dead code
 - [ ] T098 Record the 5–10 min Loom following quickstart.md §5 and add the link to the README
+
+> **Phase 7 notes (2026-12-08):**
+> - **T091:** an axe-core audit (WCAG 2.1 AA) of the empty, planned and driving states, at phone and desktop
+>   widths, now finds 0 violations. Fixed: the timeline hour labels' contrast (4.23 → 5.07:1), a scrolling
+>   checkpoint list that keyboard users could not reach, a landmark named like MapLibre's own "Map", and no
+>   visible focus on the (invisible) timeline input. The arrow keys (±1 h) were already there and tested.
+> - **T092:** a grid layout. Phones stack everything and fold the route cards behind "Show 3 routes and
+>   why", so the map follows the trip controls. From 768 px the sidebar and map sit side by side.
+> - **T093:** a two-stage Dockerfile that runs as a non-root user; `start.sh` migrates, creates the cache
+>   table, then starts gunicorn (Render's free plan has no pre-deploy step). `manage.py check --deploy` is
+>   clean; three checks are silenced with reasons (no CSRF surface; `*.onrender.com` subdomains are not
+>   ours). Tested in Docker against Postgres 16 with the real providers: plan, heatmap and start work.
+> - **Found while testing T093:** with production logging at INFO, httpx logged provider URLs with the
+>   Mapbox token. httpx now logs warnings only, and a filter masks `access_token=` in every log line.
+> - **T094 prepared:** `frontend/vercel.json`. The mock API is now opt-in (`VITE_USE_MOCK_API=true`), so a
+>   build without that variable calls the real API.
 
 ---
 

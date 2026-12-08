@@ -20,7 +20,7 @@
   --color-text: #e6ebf0;
   --color-soft: #a7b3c0;
   --color-muted: #8e9baa;
-  --color-tick: #6f7d8c;
+  --color-tick: #7d8a99; /* ≥ 4.5:1 on panel, page and raised surfaces (WCAG AA) */
   --color-accent: #4fb3d9;
 
   --font-sans: 'IBM Plex Sans', system-ui, sans-serif;

@@ -1,7 +1,5 @@
 import type { HeatVariable, RiskLevelValue, RiskRulesDTO, ThresholdBandDTO } from '@/api/types';
 
-export const RISK_LEVELS: readonly RiskLevelValue[] = [1, 2, 3, 4, 5];
-
 /** Which band a value falls in. Bands come from GET /risk-rules (the backend's single table). */
 export function levelForValue(bands: ThresholdBandDTO[], value: number): RiskLevelValue | null {
   const band = bands.find(

@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { ErrorBanner } from '@/components/ErrorBanner';
 import { Panel } from '@/components/Panel';
@@ -27,6 +27,7 @@ export function PlannerPage() {
   const trip = useTrip(tripId, forgetTrip);
   const { data: rules, error: rulesError } = useRiskRules();
   const viewedRouteId = useMapUiStore((s) => s.viewedRouteId);
+  const [routesOpen, setRoutesOpen] = useState(false);
 
   // The viewed route: one the driver clicked (a route or an offered alternative), else the one
   // being driven, else the recommended one.
@@ -72,11 +73,8 @@ export function PlannerPage() {
       {rulesError && <ErrorBanner message="Could not load the risk rules." />}
 
       {rules && (
-        <main className="flex flex-wrap items-start gap-5">
-          <section
-            aria-label="Route options"
-            className="flex max-w-[420px] flex-[1_1_340px] flex-col gap-3"
-          >
+        <main className="grid items-start gap-5 md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[340px_minmax(0,1fr)]">
+          <section aria-label="Route options" className="flex min-w-0 flex-col gap-3">
             {plan.isPending && (
               <Panel className="px-4 py-6">
                 <Spinner label="Planning routes and checking the weather…" />
@@ -93,7 +91,22 @@ export function PlannerPage() {
                   error={commands.error}
                   gpsError={gpsError}
                 />
-                <RouteList trip={trip} rules={rules} activeRouteId={activeRoute.id} />
+                {/* On phones the route cards fold away so the map follows the controls (T092). */}
+                <button
+                  type="button"
+                  aria-expanded={routesOpen}
+                  aria-controls="route-list"
+                  onClick={() => setRoutesOpen(!routesOpen)}
+                  className="h-10 cursor-pointer rounded-lg border border-line-2 text-[13px] text-text md:hidden"
+                >
+                  {routesOpen ? 'Hide routes' : `Show ${trip.routes.length} routes and why`}
+                </button>
+                <div
+                  id="route-list"
+                  className={`${routesOpen ? 'flex' : 'hidden'} flex-col gap-3 md:flex`}
+                >
+                  <RouteList trip={trip} rules={rules} activeRouteId={activeRoute.id} />
+                </div>
               </>
             )}
             {!plan.isPending && !trip && (
@@ -107,7 +120,10 @@ export function PlannerPage() {
             )}
           </section>
 
-          <section aria-label="Map" className="flex min-w-0 flex-[999_1_560px] flex-col gap-3">
+          <section
+            aria-label="Map and timeline"
+            className="flex min-w-0 flex-[999_1_560px] flex-col gap-3"
+          >
             <MapToolbar rules={rules} intervalMiles={trip?.intervalMiles ?? null} />
             <MapView trip={trip} activeRoute={activeRoute} rules={rules} range={range} />
             {trip && range && (

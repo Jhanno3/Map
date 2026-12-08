@@ -34,7 +34,7 @@ export function MapNote({ range, heatmaps, showHeatmap }: MapNoteProps) {
     (frameMax(heatmap, precipitation, frame) ?? 0) <= 0;
 
   return (
-    <div className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-17rem)] rounded-lg bg-bg/85 px-2.5 py-2 text-xs text-soft">
+    <div className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-1.5rem)] lg:max-w-[calc(100%-17rem)] rounded-lg bg-bg/85 px-2.5 py-2 text-xs text-soft">
       {showHeatmap && noForecast ? (
         <span className="text-[#E3B505]">No forecast for this time yet</span>
       ) : (
