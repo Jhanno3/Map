@@ -4,7 +4,7 @@
  */
 import type { Layer } from '@deck.gl/core';
 import { PathStyleExtension, type PathStyleExtensionProps } from '@deck.gl/extensions';
-import { BitmapLayer, PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers';
+import { BitmapLayer, IconLayer, PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers';
 
 import type { RiskRulesDTO } from '@/api/types';
 import { type LngLat, METERS_PER_MILE, pointAtMeters } from '@/lib/geo';
@@ -12,6 +12,8 @@ import { type DecodedHeatmap, frameIndexAt, heatmapFor } from '@/lib/heatmap';
 import { metersAtTime } from '@/lib/progress';
 import { hexToRgb, levelColor } from '@/lib/riskLevels';
 import type { CheckpointView, RouteView, SegmentView, TripView } from '@/mappers/tripMapper';
+
+import { TRUCK_ICON, TRUCK_SIZE_PX } from './truckIcon';
 
 type Rgba = [number, number, number, number];
 const rgb = (hex: string, alpha = 255): Rgba => [...hexToRgb(hex), alpha];
@@ -51,8 +53,15 @@ export interface HeatmapFrames {
 export interface TimeLayerInput {
   timeMs: number;
   isLive: boolean;
-  /** the simulated truck, when the trip is simulated (FR-034); else the server's position */
-  truck?: { position: LngLat; mile: number };
+  /** the truck on the route it drives (simulator or server position); else the server's point */
+  truck?: TruckMarker;
+}
+
+export interface TruckMarker {
+  position: LngLat;
+  mile: number;
+  /** degrees clockwise from north: the truck icon faces the road */
+  heading: number;
 }
 
 interface Label {
@@ -225,6 +234,7 @@ function truckLabel(
   color: string,
   id: string,
   alpha: number,
+  offsetY = -20,
 ): Layer {
   return new TextLayer<Label>({
     id,
@@ -239,7 +249,7 @@ function truckLabel(
     background: true,
     getBackgroundColor: rgb(color, alpha),
     backgroundPadding: [7, 3, 7, 3],
-    getPixelOffset: [0, -20],
+    getPixelOffset: [0, offsetY],
   });
 }
 
@@ -271,9 +281,32 @@ function heatmapLayer(input: StaticLayerInput, time: TimeLayerInput): Layer[] {
 
 function truckLayers(input: StaticLayerInput, time: TimeLayerInput): Layer[] {
   const { trip, activeRoute } = input;
-  const real = time.truck ?? { position: trip.truckPosition, mile: trip.progressMiles };
+  const real = time.truck ?? { position: trip.truckPosition, mile: trip.progressMiles, heading: 0 };
   const layers: Layer[] = [
-    truckLabel(real.position, `Truck · mi ${Math.round(real.mile)}`, ACCENT, 'truck-real', 255),
+    // Flat on the map (not a billboard), so it keeps facing the road when the map tilts or turns.
+    new IconLayer<TruckMarker>({
+      id: 'truck-icon',
+      data: [real],
+      getPosition: (t) => t.position,
+      getIcon: () => TRUCK_ICON,
+      getAngle: (t) => -t.heading, // deck.gl turns counter-clockwise; headings go clockwise
+      getSize: TRUCK_SIZE_PX,
+      sizeUnits: 'pixels',
+      billboard: false,
+      // SVG icons fail to decode as an ImageBitmap in Chromium; load them as an <img>.
+      loadOptions: { image: { type: 'image' } },
+      updateTriggers: { getAngle: real.heading },
+    }),
+    truckLabel(
+      real.position,
+      trip.status === 'planned'
+        ? 'Truck · waiting to start'
+        : `Truck · mi ${Math.round(real.mile)}`,
+      ACCENT,
+      'truck-real',
+      255,
+      -(TRUCK_SIZE_PX / 2 + 10),
+    ),
   ];
   if (time.isLive) return layers;
   const shadow = shadowPosition(activeRoute, time.timeMs);

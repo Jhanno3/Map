@@ -12,6 +12,7 @@ import { heatmapDto, rules, trip } from '@/test/fixtures';
 
 const setProps = vi.fn();
 const fitBounds = vi.fn();
+const resize = vi.fn();
 const getHeatmap = vi.fn();
 vi.mock('@/api/trips', () => ({
   getTrip: vi.fn(),
@@ -24,7 +25,7 @@ vi.mock('react-map-gl/maplibre', async () => {
   const { useImperativeHandle } = await vi.importActual<typeof ReactModule>('react');
   return {
     Map: ({ children, ref }: { children: ReactNode; ref?: Ref<unknown> }) => {
-      useImperativeHandle(ref, () => ({ fitBounds }));
+      useImperativeHandle(ref, () => ({ fitBounds, resize }));
       return <div data-testid="maplibre">{children}</div>;
     },
     Popup: ({ children }: { children: ReactNode }) => <div role="dialog">{children}</div>,
@@ -51,6 +52,7 @@ describe('MapView', () => {
   beforeEach(() => {
     setProps.mockClear();
     fitBounds.mockClear();
+    resize.mockClear();
     getHeatmap.mockResolvedValue(null);
     useMapUiStore.setState({ viewedRouteId: null, selectedCheckpoint: null, showHeatmap: false });
     useTimelineStore.setState({ nowMs: trip.departureMs, selectedMs: null });
@@ -116,21 +118,17 @@ describe('MapView', () => {
     fetchSpy.mockRestore();
   });
 
-  it('fits the trip, then the whole region of its heatmap once it arrives', async () => {
+  it('frames the routes, not the whole heatmap region around them', async () => {
     getHeatmap.mockResolvedValue(heatmapDto);
     render(<MapView trip={trip} activeRoute={route} rules={rules} range={range} />, { wrapper });
-    const [w, s, e, n] = [
-      heatmapDto.grid.west,
-      heatmapDto.grid.south,
-      heatmapDto.grid.east,
-      heatmapDto.grid.north,
-    ];
-    await waitFor(() => expect(fitBounds).toHaveBeenCalledTimes(2));
-    const [[sw, ne]] = fitBounds.mock.calls[1]! as [[number, number][]];
-    expect(sw![0]).toBeLessThanOrEqual(w);
-    expect(sw![1]).toBeLessThanOrEqual(s);
-    expect(ne![0]).toBeGreaterThanOrEqual(e);
-    expect(ne![1]).toBeGreaterThanOrEqual(n);
+    await waitFor(() => expect(getHeatmap).toHaveBeenCalled());
+    await waitFor(() => expect(fitBounds).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 400));
+    const lngs = trip.routes.flatMap((r) => r.path.map((p) => p[0]));
+    const lats = trip.routes.flatMap((r) => r.path.map((p) => p[1]));
+    const [[sw, ne]] = fitBounds.mock.lastCall! as [[number, number][]];
+    expect(sw).toEqual([Math.min(...lngs), Math.min(...lats)]);
+    expect(ne).toEqual([Math.max(...lngs), Math.max(...lats)]);
   });
 
   it('puts the truck where the simulator has it, for a simulated trip on the road', () => {
@@ -147,5 +145,42 @@ describe('MapView', () => {
     const [moved] = layerProps('truck-real').data as unknown as { text: string }[];
     expect(moved!.text).toBe('Truck · mi 43');
     useSimulatorStore.setState({ tripId: null, sim: null });
+  });
+
+  it('frames the trip clear of the floating controls, after the planner slides away', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('768px') }));
+    const { rerender } = render(
+      <MapView trip={trip} activeRoute={route} rules={rules} range={range} />,
+      { wrapper },
+    );
+    await waitFor(() => expect(fitBounds).toHaveBeenCalled());
+    expect(fitBounds.mock.lastCall![1]).toMatchObject({ padding: { left: 32 } });
+
+    rerender(
+      <MapView trip={trip} activeRoute={route} rules={rules} range={range} controlsFloating />,
+    );
+    await waitFor(() =>
+      expect(fitBounds.mock.lastCall![1]).toMatchObject({ padding: { left: 372 } }),
+    );
+    expect(resize).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('does not re-frame the map when only the trip data changes (a position report)', async () => {
+    const { rerender } = render(
+      <MapView trip={trip} activeRoute={route} rules={rules} range={range} />,
+      { wrapper },
+    );
+    await waitFor(() => expect(fitBounds).toHaveBeenCalledTimes(1));
+    rerender(
+      <MapView
+        trip={{ ...trip, progressMiles: 5 }}
+        activeRoute={route}
+        rules={rules}
+        range={range}
+      />,
+    );
+    await new Promise((r) => setTimeout(r, 400));
+    expect(fitBounds).toHaveBeenCalledTimes(1);
   });
 });

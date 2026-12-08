@@ -42,10 +42,7 @@ export function LocationInput({ label, value, onChange, error }: LocationInputPr
   };
 
   return (
-    <label
-      className="relative flex w-full flex-col gap-1.5 text-xs text-soft sm:w-auto"
-      htmlFor={id}
-    >
+    <label className="relative flex w-full flex-col gap-1.5 text-xs text-soft" htmlFor={id}>
       {label}
       <input
         id={id}
@@ -62,13 +59,13 @@ export function LocationInput({ label, value, onChange, error }: LocationInputPr
           if (value) onChange(null);
         }}
         onBlur={() => window.setTimeout(() => setOpen(false), 150)}
-        className="h-10 w-full rounded-lg sm:w-44 border border-line-2 bg-input px-3 text-sm text-text aria-invalid:border-[#D93A3A]"
+        className="h-10 w-full rounded-lg border border-line-2 bg-input px-3 text-sm text-text aria-invalid:border-[#D93A3A]"
       />
       {open && results.length > 0 && (
         <ul
           id={`${id}-list`}
           role="listbox"
-          className="absolute top-full z-20 mt-1 w-64 overflow-hidden rounded-lg border border-line-2 bg-input shadow-lg"
+          className="absolute top-full z-20 mt-1 w-full overflow-hidden rounded-lg border border-line-2 bg-input shadow-lg"
         >
           {results.map((r) => (
             <li key={r.label} role="option" aria-selected={value?.label === r.label}>
@@ -84,7 +81,7 @@ export function LocationInput({ label, value, onChange, error }: LocationInputPr
           ))}
         </ul>
       )}
-      {error && <span className="max-w-44 text-[11px] text-[#F08A8A]">{error}</span>}
+      {error && <span className="text-[11px] text-[#F08A8A]">{error}</span>}
     </label>
   );
 }

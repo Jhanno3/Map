@@ -77,5 +77,23 @@ describe('SimulatorPanel (T088)', () => {
     render(<SimulatorPanel trip={notStarted} />);
     expect(screen.queryByRole('button', { name: 'Park truck' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Move the simulated truck')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(`The truck waits at ${notStarted.originLabel} until you press Start trip.`),
+    ).toBeInTheDocument();
+  });
+
+  it('folds to its title row in the floating card', async () => {
+    useSimulatorStore.getState().attach(driving.id, driving.startMs, 0, 0);
+    render(<SimulatorPanel trip={driving} collapsible />);
+    const toggle = screen.getByRole('button', { name: /Simulator/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: '+1 h' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Simulated time')).toBeInTheDocument();
+
+    await userEvent.click(toggle);
+    expect(screen.getByRole('button', { name: '+1 h' })).toBeInTheDocument();
   });
 });

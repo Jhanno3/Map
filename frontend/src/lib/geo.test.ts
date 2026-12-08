@@ -1,4 +1,5 @@
 import {
+  headingAt,
   boundsOf,
   cumulativeMeters,
   haversineMeters,
@@ -54,5 +55,51 @@ describe('geo', () => {
       [DENVER[0], DALLAS[1]],
       [DALLAS[0], DENVER[1]],
     ]);
+  });
+});
+
+describe('headingAt (the truck icon faces the road)', () => {
+  const along = (path: [number, number][]) => ({ path, cum: cumulativeMeters(path) });
+
+  it('points north, east, south and west along straight roads', () => {
+    const north = along([
+      [-97, 32],
+      [-97, 33],
+    ]);
+    expect(headingAt(north.path, north.cum, 50_000)).toBeCloseTo(0, 5);
+    const east = along([
+      [-97, 32],
+      [-96, 32],
+    ]);
+    expect(headingAt(east.path, east.cum, 50_000)).toBeCloseTo(90, 5);
+    const south = along([
+      [-97, 33],
+      [-97, 32],
+    ]);
+    expect(headingAt(south.path, south.cum, 50_000)).toBeCloseTo(180, 5);
+    const west = along([
+      [-96, 32],
+      [-97, 32],
+    ]);
+    expect(headingAt(west.path, west.cum, 50_000)).toBeCloseTo(270, 5);
+  });
+
+  it('follows a turn, and looks ahead from the start and back from the end', () => {
+    const corner = along([
+      [-97, 32],
+      [-97, 33],
+      [-96, 33],
+    ]);
+    const total = corner.cum.at(-1)!;
+    expect(headingAt(corner.path, corner.cum, 0)).toBeCloseTo(0, 0);
+    expect(headingAt(corner.path, corner.cum, total)).toBeCloseTo(90, 0);
+  });
+
+  it('is north for a road that goes nowhere', () => {
+    const still = along([
+      [-97, 32],
+      [-97, 32],
+    ]);
+    expect(headingAt(still.path, still.cum, 0)).toBe(0);
   });
 });

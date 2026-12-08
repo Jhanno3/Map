@@ -10,6 +10,8 @@ interface MapNoteProps {
   /** every update's heatmap, oldest first */
   heatmaps: DecodedHeatmap[];
   showHeatmap: boolean;
+  /** bottom-left instead of top-left, when the trip controls float over the map */
+  atBottom?: boolean;
 }
 
 /**
@@ -17,7 +19,7 @@ interface MapNoteProps {
  * so the map never re-renders per tick. In the Rain and Snow views it says when none is forecast at
  * the shown hour, and when the most is expected, so an empty map is never a mystery.
  */
-export function MapNote({ range, heatmaps, showHeatmap }: MapNoteProps) {
+export function MapNote({ range, heatmaps, showHeatmap, atBottom = false }: MapNoteProps) {
   const timeMs = useTimelineStore((s) => s.selectedMs ?? livePoint(range, s.nowMs));
   const variable = useMapUiStore((s) => s.heatVariable);
   const heatmap = heatmapFor(heatmaps, timeMs);
@@ -34,7 +36,9 @@ export function MapNote({ range, heatmaps, showHeatmap }: MapNoteProps) {
     (frameMax(heatmap, precipitation, frame) ?? 0) <= 0;
 
   return (
-    <div className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-1.5rem)] lg:max-w-[calc(100%-17rem)] rounded-lg bg-bg/85 px-2.5 py-2 text-xs text-soft">
+    <div
+      className={`pointer-events-none absolute left-3 ${atBottom ? 'bottom-3' : 'top-3'} max-w-[calc(100%-1.5rem)] lg:max-w-[calc(100%-17rem)] rounded-lg bg-bg/85 px-2.5 py-2 text-xs text-soft`}
+    >
       {showHeatmap && noForecast ? (
         <span className="text-[#E3B505]">No forecast for this time yet</span>
       ) : (
