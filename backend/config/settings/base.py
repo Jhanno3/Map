@@ -43,6 +43,10 @@ TEMPLATES = [
 DATABASES = {
     "default": env.db("DATABASE_URL", default="postgres://postgres:postgres@localhost:5432/truck"),
 }
+if DATABASES["default"]["ENGINE"].endswith("sqlite3"):
+    # Local runs only. Take the write lock when a transaction starts and wait for it, so two
+    # requests at once queue up instead of failing with "database is locked".
+    DATABASES["default"]["OPTIONS"] = {"transaction_mode": "IMMEDIATE", "timeout": 20}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Provider responses are cached in the database (research.md R10). Run `manage.py createcachetable`.

@@ -24,6 +24,8 @@ const FONT = 'IBM Plex Sans, system-ui, sans-serif';
 /** Ineligible routes (any No Travel mile) are dashed; dash and gap are in line widths. */
 const DASH: [number, number] = [2.5, 2];
 const SOLID: [number, number] = [0, 0];
+/** Alternatives offered after a resume (FR-032) are dotted until the driver picks one. */
+const DOTS: [number, number] = [0.6, 1.6];
 const dashed = new PathStyleExtension({ dash: true });
 
 export interface StaticLayerInput {
@@ -49,6 +51,8 @@ export interface HeatmapFrames {
 export interface TimeLayerInput {
   timeMs: number;
   isLive: boolean;
+  /** the simulated truck, when the trip is simulated (FR-034); else the server's position */
+  truck?: { position: LngLat; mile: number };
 }
 
 interface Label {
@@ -66,7 +70,27 @@ function routeLayers(input: StaticLayerInput): Layer[] {
   const others = trip.routes
     .filter((r) => r.id !== active.id)
     .sort((a, b) => Number(a.isRecommended) - Number(b.isRecommended));
+  const offered = trip.alternatives.filter((r) => r.id !== active.id);
   return [
+    new PathLayer<RouteView, PathStyleExtensionProps<RouteView>>({
+      id: 'routes-offered',
+      data: offered,
+      getPath: (r) => r.path,
+      getColor: rgb('#E6EBF0', 170),
+      getWidth: 3.5,
+      widthUnits: 'pixels',
+      capRounded: true,
+      extensions: [dashed],
+      getDashArray: DOTS,
+      dashJustified: true,
+      pickable: true,
+      autoHighlight: true,
+      highlightColor: [255, 255, 255, 90],
+      onClick: (info) => {
+        if (info.object) onPickRoute(info.object.id);
+        return true;
+      },
+    }),
     new PathLayer<RouteView, PathStyleExtensionProps<RouteView>>({
       id: 'routes-other',
       data: others,
@@ -111,6 +135,23 @@ function routeLayers(input: StaticLayerInput): Layer[] {
       dashJustified: true,
     }),
   ];
+}
+
+/** A ring around each checkpoint whose level changed in the latest update (FR-025j). */
+function changedLayer(input: StaticLayerInput): Layer {
+  const small = input.trip.intervalMiles <= 10;
+  return new ScatterplotLayer<CheckpointView>({
+    id: 'checkpoints-changed',
+    data: input.activeRoute.checkpoints.filter((c) => c.changed),
+    getPosition: (c) => c.position,
+    filled: false,
+    stroked: true,
+    getLineColor: rgb('#FFFFFF', 230),
+    getRadius: small ? 9 : 11,
+    radiusUnits: 'pixels',
+    lineWidthUnits: 'pixels',
+    getLineWidth: 2,
+  });
 }
 
 function checkpointLayer(input: StaticLayerInput): Layer {
@@ -230,14 +271,9 @@ function heatmapLayer(input: StaticLayerInput, time: TimeLayerInput): Layer[] {
 
 function truckLayers(input: StaticLayerInput, time: TimeLayerInput): Layer[] {
   const { trip, activeRoute } = input;
+  const real = time.truck ?? { position: trip.truckPosition, mile: trip.progressMiles };
   const layers: Layer[] = [
-    truckLabel(
-      trip.truckPosition,
-      `Truck · mi ${Math.round(trip.progressMiles)}`,
-      ACCENT,
-      'truck-real',
-      255,
-    ),
+    truckLabel(real.position, `Truck · mi ${Math.round(real.mile)}`, ACCENT, 'truck-real', 255),
   ];
   if (time.isLive) return layers;
   const shadow = shadowPosition(activeRoute, time.timeMs);
@@ -270,6 +306,7 @@ export function buildLayers(input: StaticLayerInput, time: TimeLayerInput): Laye
   return [
     ...heatmapLayer(input, time),
     ...routeLayers(input),
+    changedLayer(input),
     checkpointLayer(input),
     ...placeLayers(input.trip),
     ...truckLayers(input, time),

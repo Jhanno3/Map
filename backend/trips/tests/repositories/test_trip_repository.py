@@ -6,6 +6,7 @@ from datetime import timedelta
 
 import pytest
 
+from trips.domain.errors import TripChanged
 from trips.domain.models import (
     GeoPoint,
     PauseEvent,
@@ -28,7 +29,7 @@ def test_a_planned_trip_round_trips_unchanged() -> None:
     repository.save(trip)
     loaded = repository.get(trip.id)
 
-    assert loaded == trip
+    assert loaded == replace(trip, revision=1)  # every save bumps the revision
 
 
 def test_a_trip_with_unknown_miles_blocked_routes_pauses_and_alternatives_round_trips() -> None:
@@ -66,18 +67,38 @@ def test_a_trip_with_unknown_miles_blocked_routes_pauses_and_alternatives_round_
     repository = DjangoTripRepository()
 
     repository.save(trip)
-    assert repository.get(trip.id) == trip
+    assert repository.get(trip.id) == replace(trip, revision=1)
 
 
 def test_saving_again_replaces_the_previous_state() -> None:
     trip = make_trip()
     repository = DjangoTripRepository()
     repository.save(trip)
+    loaded = repository.get(trip.id)
+    assert loaded is not None
 
-    changed = replace(trip, status=TripStatus.DRIVING, selected_route_id=trip.routes[1].id)
+    changed = replace(loaded, status=TripStatus.DRIVING, selected_route_id=trip.routes[1].id)
     repository.save(changed)
 
-    assert repository.get(trip.id) == changed
+    assert repository.get(trip.id) == replace(changed, revision=2)
+
+
+def test_a_stale_copy_is_refused_and_nothing_is_written() -> None:
+    """Optimistic concurrency: two requests read revision 1; the second save must not land."""
+    trip = make_trip()
+    repository = DjangoTripRepository()
+    repository.save(trip)
+    first = repository.get(trip.id)
+    assert first is not None
+    repository.save(replace(first, status=TripStatus.DRIVING))
+
+    with pytest.raises(TripChanged):
+        repository.save(replace(first, status=TripStatus.COMPLETED))
+
+    saved = repository.get(first.id)
+    assert saved is not None
+    assert saved.status is TripStatus.DRIVING
+    assert saved.revision == 2
 
 
 @pytest.mark.parametrize("trip_id", [str(uuid.uuid4()), "not-a-uuid"])

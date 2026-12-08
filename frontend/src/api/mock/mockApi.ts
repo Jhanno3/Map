@@ -4,7 +4,14 @@
  * The sample is always Dallas -> Denver at 42,000 lb; only the departure time follows the request.
  */
 import { ApiError } from '@/api/client';
-import type { HeatmapDTO, LocationDTO, PlanTripRequest, TripDTO } from '@/api/types';
+import type {
+  HeatmapDTO,
+  LocationDTO,
+  PlanTripRequest,
+  TripCommand,
+  TripCommandBody,
+  TripDTO,
+} from '@/api/types';
 
 import sampleHeatmap from './sampleHeatmap.json';
 import sampleTrip from './sampleTrip.json';
@@ -35,7 +42,10 @@ const delay = () => new Promise((resolve) => setTimeout(resolve, LATENCY_MS));
 export async function planTrip(body: PlanTripRequest): Promise<TripDTO> {
   await delay();
   shiftMs = Date.parse(body.departure_at) - SAMPLE_DEPARTURE_MS;
-  lastTrip = shiftTimes(sampleTrip as unknown as TripDTO, shiftMs);
+  lastTrip = {
+    ...shiftTimes(sampleTrip as unknown as TripDTO, shiftMs),
+    clock_mode: body.clock_mode,
+  };
   return lastTrip;
 }
 
@@ -45,6 +55,41 @@ export async function getTrip(tripId: string): Promise<TripDTO> {
     throw new ApiError(404, 'not_found', 'Trip not found. Plan it again.');
   }
   return lastTrip;
+}
+
+/**
+ * A rough stand-in for the lifecycle: status changes and pause history only. The real
+ * re-evaluation (new ETAs, weather, alternatives) needs the backend.
+ */
+export async function sendTripCommand(
+  tripId: string,
+  command: TripCommand,
+  body: TripCommandBody,
+): Promise<TripDTO> {
+  const trip = await getTrip(tripId);
+  const at = body.observed_at;
+  const point = body.position ?? trip.truck_position;
+  const open = trip.pauses.at(-1)?.ended_at === null;
+  const next: TripDTO = { ...trip, events: [] };
+  if (command === 'start') {
+    next.status = 'driving';
+    next.selected_route_id = body.route_id ?? trip.recommendation.route_id;
+  } else if (command === 'pause') {
+    next.status = 'paused';
+    next.pauses = [...trip.pauses, { started_at: at, ended_at: null, ...point, trigger: 'manual' }];
+  } else if (command === 'resume' && open) {
+    next.status = 'driving';
+    next.pauses = trip.pauses.map((p, i) =>
+      i === trip.pauses.length - 1 ? { ...p, ended_at: at } : p,
+    );
+  } else if (command === 'check-again') {
+    next.status = 'driving';
+  } else if (command === 'select-route') {
+    next.selected_route_id = body.route_id ?? trip.selected_route_id;
+    next.alternatives = [];
+  }
+  lastTrip = next;
+  return next;
 }
 
 export async function getHeatmap(_tripId: string, _updateId: string): Promise<HeatmapDTO> {

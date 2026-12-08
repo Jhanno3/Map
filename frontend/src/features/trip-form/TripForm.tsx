@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { USE_MOCK_API } from '@/api/client';
-import type { LocationDTO, PlanTripRequest } from '@/api/types';
+import type { ClockMode, LocationDTO, PlanTripRequest } from '@/api/types';
 import { toDateTimeLocal } from '@/lib/format';
 
 import { LocationInput } from './LocationInput';
@@ -39,6 +39,8 @@ export function TripForm({ onSubmit, submitting }: TripFormProps) {
     loadLb: 42_000,
   }));
   const [errors, setErrors] = useState<TripFormErrors>({});
+  // Live = device GPS and the real clock; simulated = drive the truck by hand (FR-034).
+  const [clockMode, setClockMode] = useState<ClockMode>('live');
   const set = <K extends keyof TripFormValues>(key: K, value: TripFormValues[K]) =>
     setValues((v) => ({ ...v, [key]: value }));
 
@@ -52,7 +54,7 @@ export function TripForm({ onSubmit, submitting }: TripFormProps) {
       destination: values.destination,
       departure_at: new Date(values.departure).toISOString(),
       load_lb: values.loadLb,
-      clock_mode: 'live',
+      clock_mode: clockMode,
     });
   };
 
@@ -111,6 +113,18 @@ export function TripForm({ onSubmit, submitting }: TripFormProps) {
         {errors.loadLb && (
           <span className="max-w-44 text-[11px] text-[#F08A8A]">{errors.loadLb}</span>
         )}
+      </label>
+      <label className="flex w-full flex-col gap-1.5 text-xs text-soft sm:w-auto">
+        Position
+        <select
+          value={clockMode}
+          aria-label="Truck position source"
+          onChange={(e) => setClockMode(e.target.value as ClockMode)}
+          className="h-10 w-full cursor-pointer rounded-lg border border-line-2 bg-input px-2.5 text-sm text-text [color-scheme:dark] sm:w-32"
+        >
+          <option value="live">GPS · live</option>
+          <option value="simulated">Simulated</option>
+        </select>
       </label>
       <div className="flex items-end gap-3 self-end">
         {USE_MOCK_API && (

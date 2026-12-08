@@ -13,12 +13,16 @@ from rest_framework.response import Response
 from rest_framework.views import exception_handler
 
 from trips.domain.errors import (
+    ClockOutOfSync,
+    ClockRegression,
     DomainError,
     HeatmapNotFound,
     InvalidTransition,
     LocationNotFound,
     NoRoute,
     ProviderError,
+    RouteNotFound,
+    TripChanged,
     TripNotFound,
 )
 
@@ -26,7 +30,11 @@ from trips.domain.errors import (
 _DOMAIN_ERRORS: list[tuple[type[DomainError], int, str]] = [
     (TripNotFound, status.HTTP_404_NOT_FOUND, "not_found"),
     (HeatmapNotFound, status.HTTP_404_NOT_FOUND, "not_found"),
+    (RouteNotFound, status.HTTP_404_NOT_FOUND, "not_found"),
     (InvalidTransition, status.HTTP_409_CONFLICT, "invalid_transition"),
+    (ClockRegression, status.HTTP_409_CONFLICT, "clock_regression"),
+    (ClockOutOfSync, status.HTTP_409_CONFLICT, "clock_out_of_sync"),
+    (TripChanged, status.HTTP_409_CONFLICT, "trip_changed"),
     (LocationNotFound, status.HTTP_422_UNPROCESSABLE_ENTITY, "location_not_found"),
     (NoRoute, status.HTTP_422_UNPROCESSABLE_ENTITY, "no_route"),
     (ProviderError, status.HTTP_502_BAD_GATEWAY, "provider_unavailable"),

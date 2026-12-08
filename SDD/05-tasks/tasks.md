@@ -189,39 +189,63 @@ All of this is pure Python with no Django imports. Every module is test-first.
 **Independent test**: in simulated mode, start → pause → advance 3 h → resume. The ETAs shift, the weather reloads and changed checkpoints are highlighted. Standing still more than 60 min → auto-pause, and moving more than 1 mile → auto-resume.
 
 ### Domain
-- [ ] T073 🧪 [P] [US4] `be/tests/domain/test_lifecycle.py`: every allowed transition in data-model.md, invalid ones raise `InvalidTransition`, and `observed_at` going backwards raises `ClockRegression`
-- [ ] T074 [P] [US4] `be/domain/lifecycle.py`: make T073 pass
-- [ ] T075 🧪 [P] [US4] `be/tests/domain/test_stationary.py`: 59 min still → nothing; 61 min within 1 mile → auto-pause starting at the anchor time; > 1 mile away → the anchor moves / auto-resume; GPS jitter under 1 mile doesn't reset the anchor
-- [ ] T076 [P] [US4] `be/domain/stationary.py`: make T075 pass
+- [x] T073 🧪 [P] [US4] `be/tests/domain/test_lifecycle.py`: every allowed transition in data-model.md, invalid ones raise `InvalidTransition`, and `observed_at` going backwards raises `ClockRegression`
+- [x] T074 [P] [US4] `be/domain/lifecycle.py`: make T073 pass
+- [x] T075 🧪 [P] [US4] `be/tests/domain/test_stationary.py`: 59 min still → nothing; 61 min within 1 mile → auto-pause starting at the anchor time; > 1 mile away → the anchor moves / auto-resume; GPS jitter under 1 mile doesn't reset the anchor
+- [x] T076 [P] [US4] `be/domain/stationary.py`: make T075 pass
 
 ### Services & API
-- [ ] T077 🧪 [US4] `be/tests/services/test_trip_lifecycle.py` with fakes + a fixed clock:
+- [x] T077 🧪 [US4] `be/tests/services/test_trip_lifecycle.py` with fakes + a fixed clock:
   - start rebuilds the schedule from the actual start
   - pause and resume: the remainder is re-evaluated from the resume time and position, and changed checkpoints are marked
   - High/Severe/No Travel → 3 alternatives from the current position
   - No Travel + no eligible alternative → BLOCKED + advice; check-again
   - select-route; reaching the destination → COMPLETED
-- [ ] T078 [US4] `be/services/trip_lifecycle.py` (start, pause, resume, check_again, select_route, observe_position): make T077 pass, reusing `route_planner` + `trip_evaluator` + `heatmap_service`
-- [ ] T079 🧪 [US4] `be/tests/services/test_weather_refresh.py`: does nothing if the last update is < 55 min old; otherwise a new update, the remaining route re-evaluated, the forecast limit moved forward
-- [ ] T080 [US4] `be/services/weather_refresh.py`: make T079 pass
-- [ ] T081 [US4] `observed_at` checks per clock mode (±5 min for live, monotonic for simulated) in the service layer (R7)
-- [ ] T082 🧪 [US4] `be/tests/controllers/test_lifecycle_api.py`: the full simulated flow plan → start → positions → auto-pause → auto-resume → pause → resume → refresh, plus the 409s
-- [ ] T083 [US4] Controllers + routes for `start`, `positions`, `pause`, `resume`, `check-again`, `select-route`, `refresh` (contracts/api.md)
+- [x] T078 [US4] `be/services/trip_lifecycle.py` (start, pause, resume, check_again, select_route, observe_position): make T077 pass, reusing `route_planner` + `trip_evaluator` + `heatmap_service`
+- [x] T079 🧪 [US4] `be/tests/services/test_weather_refresh.py`: does nothing if the last update is < 55 min old; otherwise a new update, the remaining route re-evaluated, the forecast limit moved forward
+- [x] T080 [US4] `be/services/weather_refresh.py`: make T079 pass
+- [x] T081 [US4] `observed_at` checks per clock mode (±5 min for live, monotonic for simulated) in the service layer (R7)
+- [x] T082 🧪 [US4] `be/tests/controllers/test_lifecycle_api.py`: the full simulated flow plan → start → positions → auto-pause → auto-resume → pause → resume → refresh, plus the 409s
+- [x] T083 [US4] Controllers + routes for `start`, `positions`, `pause`, `resume`, `check-again`, `select-route`, `refresh` (contracts/api.md)
 
 ### Frontend
-- [ ] T084 [US4] `fe/hooks/useTripCommands.ts`: mutations for every lifecycle command, updating the trip query cache from the response
-- [ ] T085 [P] [US4] `fe/lib/simulator.ts` (a simulated clock with speed control and a position moved along the route) + 🧪 `simulator.test.ts`
-- [ ] T086 [US4] `fe/hooks/usePositionFeed.ts`: GPS (`watchPosition`) or the simulator → `POST /positions` every 60 s while Driving/auto-paused; GPS denied → a message, and auto-pause turned off (spec edge case)
-- [ ] T087 [US4] `fe/hooks/useHourlyRefresh.ts`: every 60 min while Driving, and on page open if the last update is > 60 min old (FR-025j)
-- [ ] T088 [US4] `fe/features/trip-control/`:
+- [x] T084 [US4] `fe/hooks/useTripCommands.ts`: mutations for every lifecycle command, updating the trip query cache from the response
+- [x] T085 [P] [US4] `fe/lib/simulator.ts` (a simulated clock with speed control and a position moved along the route) + 🧪 `simulator.test.ts`
+- [x] T086 [US4] `fe/hooks/usePositionFeed.ts`: GPS (`watchPosition`) or the simulator → `POST /positions` every 60 s while Driving/auto-paused; GPS denied → a message, and auto-pause turned off (spec edge case)
+- [x] T087 [US4] `fe/hooks/useHourlyRefresh.ts`: every 60 min while Driving, and on page open if the last update is > 60 min old (FR-025j)
+- [x] T088 [US4] `fe/features/trip-control/`:
   - Start (choose a route) / Pause / Resume / Check again buttons following the status
   - status banner (Driving, Paused (manual/auto), Blocked + safe-place advice, Completed)
   - alternatives dialog after a resume (keep or switch)
   - simulator panel (clock speed, "+1 h", drag the truck)
-- [ ] T089 [US4] Highlight changed checkpoints on the map and in the list after any update (FR-025j); pause segments shown on the timeline
-- [ ] T090 [US4] Restore the active trip on reload (FR-035) and the live/simulated mode selector in the trip form
+- [x] T089 [US4] Highlight changed checkpoints on the map and in the list after any update (FR-025j); pause segments shown on the timeline
+- [x] T090 [US4] Restore the active trip on reload (FR-035) and the live/simulated mode selector in the trip form
 
 **Checkpoint**: the full spec is done.
+
+> **Phase 6 notes (2026-12-08):**
+> - **Alternatives cover the whole trip.** Each one is routed from the truck's position, then joined
+>   onto the road already driven (`splice_profile`), so it is a full origin → destination route. It
+>   is ranked on what is left to drive only. Offered routes are stored with `offered = true` until
+>   the driver picks one.
+> - **One re-evaluation for every case.** Start, resume, check-again and the hourly refresh all go
+>   through `services/reevaluation.py`. It keeps passed checkpoints as they were driven, holds the
+>   schedule still during the pause, and re-forecasts the rest. Alternatives are only offered after
+>   a resume or check-again.
+> - **Live clock check.** A live trip's `observed_at` must be within 5 min of the server clock
+>   (409 `clock_out_of_sync`). A simulated trip's only has to move forward.
+> - **Overlapping commands.** A resume re-forecasts for seconds while the positions keep coming.
+>   Trips carry a `revision`, and the repository refuses a stale save (`TripChanged`). The command
+>   then reloads the trip and runs again, up to 3 times (409 `trip_changed` after that). On a rerun,
+>   a driver command takes the trip's latest time; a stale position report is refused instead. The
+>   page also holds positions back while a driver command is in flight. Local SQLite takes the
+>   write lock up front (`transaction_mode = IMMEDIATE`) so requests wait instead of failing.
+> - **Simulator.** It runs in the browser and is saved in localStorage. The clock runs at 1×,
+>   1 min/s or 5 min/s, and "+1 h" jumps ahead. The truck moves at the route's average speed unless
+>   it is parked or the trip is on hold, and reports every 5 trip minutes. Live trips report from
+>   GPS every 60 s.
+> - Checked end to end in the browser: plan → start → park + 1 h → auto-pause → drive on →
+>   auto-resume → pause → resume.
 
 ---
 

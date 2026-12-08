@@ -4,6 +4,7 @@ from trips.controllers.geocode_controller import GeocodeController
 from trips.controllers.health_controller import HealthController
 from trips.controllers.risk_rules_controller import RiskRulesController
 from trips.controllers.trip_controller import (
+    TripCommandController,
     TripDetailController,
     TripHeatmapController,
     TripsController,
@@ -27,5 +28,13 @@ def build_urlpatterns(services: Services) -> list[URLPattern]:
             "trips/<str:trip_id>/heatmap",
             TripHeatmapController.as_view(services=services),
             name="trip-heatmap",
+        ),
+        *(
+            path(
+                f"trips/<str:trip_id>/{command}",
+                TripCommandController.as_view(services=services, command=command),
+                name=f"trip-{command}",
+            )
+            for command in TripCommandController.COMMANDS
         ),
     ]

@@ -11,9 +11,11 @@ Every error uses the same shape:
 | HTTP | `code` | When |
 |---|---|---|
 | 400 | `validation_error` | invalid input (`details` = field → messages) |
-| 404 | `not_found` | unknown trip / route |
+| 404 | `not_found` | unknown trip, or a `route_id` that is not one of the trip's routes / offered alternatives |
 | 409 | `invalid_transition` | for example pausing a trip that isn't driving |
 | 409 | `clock_regression` | `observed_at` is earlier than the last observed time |
+| 409 | `clock_out_of_sync` | a live trip's `observed_at` is more than 5 min from the server clock |
+| 409 | `trip_changed` | the trip kept changing while the command ran (after 3 tries); send it again |
 | 422 | `location_not_found` / `no_route` | geocoding / routing found nothing |
 | 502 | `provider_unavailable` | routing, geocoding or weather failed (never replaced with fake data) |
 

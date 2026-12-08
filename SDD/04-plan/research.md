@@ -103,6 +103,13 @@ Each decision lists what was chosen, why, and what was rejected.
   - `live` trips: the server checks that `observed_at` is within ±5 min of server time.
   - `simulated` trips (FR-034): the client controls a simulated clock, and the server only checks that time never
     goes backwards. This makes the demo (auto-pause after 60 min) and tests deterministic.
+- *Built (Phase 6)*: the simulator lives in the browser (`lib/simulator.ts`, saved in localStorage). Its clock
+  runs at 1×, 1 min/s or 5 min/s, with a "+1 h" jump. The truck moves at the route's average speed unless parked
+  or on hold, and reports a position every 5 trip minutes.
+- *Built (Phase 6)*: commands on one trip can overlap (a resume re-forecasts while positions keep arriving).
+  Each trip has a `revision`. A save from an older read is refused, and the command reloads and runs again
+  (up to 3 times). A driver command that runs again takes the trip's latest time; a stale position is refused
+  with `clock_regression`.
 
 ## R8. Auto-pause / auto-resume detection (FR-029, FR-030)
 
@@ -112,6 +119,8 @@ Each decision lists what was chosen, why, and what was rejected.
   - A new position more than 1 mile away → the anchor moves to the new position (and auto-resumes if auto-paused).
 - The client sends positions every 60 s while *Driving* or *auto-Paused* (from GPS or the simulator).
 - **Known limit**: as a web app, GPS only runs while the page is open. This is documented in the README.
+- *Built (Phase 6)*: alternatives (FR-032) are routed from the truck's position and joined onto the road
+  already driven, so each is a full origin → destination route. They are ranked on the remaining part only.
 
 ## R9. Hourly refresh (FR-025j)
 

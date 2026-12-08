@@ -22,9 +22,12 @@ from trips.services.geocode import GeocodePlaces
 from trips.services.get_heatmap import GetHeatmap
 from trips.services.heatmap_service import HeatmapService
 from trips.services.plan_trip import GetTrip, PlanTrip
+from trips.services.reevaluation import Reevaluator
 from trips.services.risk_rules_service import RiskRulesService
 from trips.services.route_planner import RoutePlanner
 from trips.services.trip_evaluator import TripEvaluator
+from trips.services.trip_lifecycle import TripLifecycle
+from trips.services.weather_refresh import WeatherRefresh
 
 WEATHER_CACHE_SECONDS = 30 * 60  # data-model.md "Weather cache"
 GEOCODE_CACHE_SECONDS = 24 * 60 * 60
@@ -42,15 +45,17 @@ def build_services() -> Services:
     geocoding = MapboxGeocoding(
         HttpClient("geocoding", client), token, ProviderCache("geo", GEOCODE_CACHE_SECONDS)
     )
+    planner, evaluator, heatmap = (
+        RoutePlanner(routing),
+        TripEvaluator(weather),
+        HeatmapService(weather),
+    )
+    clock = SystemClock()
+    reevaluator = Reevaluator(planner, evaluator, heatmap)
     return Services(
-        plan_trip=PlanTrip(
-            RoutePlanner(routing),
-            TripEvaluator(weather),
-            HeatmapService(weather),
-            trips,
-            heatmaps,
-            SystemClock(),
-        ),
+        plan_trip=PlanTrip(planner, evaluator, heatmap, trips, heatmaps, clock),
+        lifecycle=TripLifecycle(reevaluator, trips, heatmaps, clock),
+        refresh=WeatherRefresh(reevaluator, trips, heatmaps, clock),
         get_trip=GetTrip(trips),
         get_heatmap=GetHeatmap(heatmaps),
         geocode=GeocodePlaces(geocoding),

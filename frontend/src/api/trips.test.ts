@@ -83,4 +83,18 @@ describe('trips API against the backend', () => {
     await expect(riskRules.getRiskRules()).resolves.toEqual({ levels: [] });
     expect(fetchMock).toHaveBeenCalledWith('http://api.test/api/v1/risk-rules', expect.anything());
   });
+
+  it('posts a lifecycle command to /trips/{id}/{command}', async () => {
+    const { trips } = await realApi();
+    const fetchMock = respond(200, { id: 't1', status: 'paused' });
+    const body = { observed_at: '2026-12-08T13:00:00.000Z', position: { lat: 1, lon: 2 } };
+
+    await expect(trips.sendTripCommand('t1', 'pause', body)).resolves.toMatchObject({
+      status: 'paused',
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://api.test/api/v1/trips/t1/pause',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify(body) }),
+    );
+  });
 });

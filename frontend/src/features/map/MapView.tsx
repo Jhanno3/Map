@@ -3,12 +3,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Map, type MapRef } from 'react-map-gl/maplibre';
 
 import type { RiskRulesDTO } from '@/api/types';
+import { drivenRoute } from '@/hooks/useTripCommands';
 import { useHeatmaps } from '@/hooks/useTripQueries';
-import { boundsOf } from '@/lib/geo';
+import { boundsOf, METERS_PER_MILE, pointAtMeters } from '@/lib/geo';
 import { renderFrames } from '@/lib/heatmap';
 import { livePoint, type TimelineRange } from '@/lib/timeline';
 import type { RouteView, TripView } from '@/mappers/tripMapper';
 import { useMapUiStore } from '@/state/mapUiStore';
+import { useSimulatorStore } from '@/state/simulatorStore';
 import { useTimelineStore } from '@/state/timelineStore';
 
 import './maplibreSetup';
@@ -22,6 +24,18 @@ import { MapNote } from './MapNote';
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
 const US_VIEW = { longitude: -98.5, latitude: 38.5, zoom: 3.6 };
 const FIT_PADDING = { top: 48, bottom: 64, left: 48, right: 48 };
+
+/** The simulated truck on the route it drives, or undefined for a live trip (FR-034). */
+function simulatedTruck(trip: TripView) {
+  if (trip.clockMode !== 'simulated' || trip.status === 'planned') return undefined;
+  const { tripId, sim } = useSimulatorStore.getState();
+  const route = drivenRoute(trip);
+  if (tripId !== trip.id || !sim || !route) return undefined;
+  return {
+    position: pointAtMeters(route.path, route.cumMeters, sim.meters),
+    mile: sim.meters / METERS_PER_MILE,
+  };
+}
 
 interface MapViewProps {
   trip: TripView | null;
@@ -84,12 +98,22 @@ export function MapView({ trip, activeRoute, rules, range }: MapViewProps) {
       }
       const { selectedMs, nowMs } = useTimelineStore.getState();
       const timeMs = selectedMs ?? livePoint(range, nowMs);
+      const truck = simulatedTruck(staticInput.trip);
       overlay.setProps({
-        layers: buildLayers(staticInput, { timeMs, isLive: selectedMs === null }),
+        layers: buildLayers(staticInput, {
+          timeMs,
+          isLive: selectedMs === null,
+          ...(truck ? { truck } : {}),
+        }),
       });
     };
     draw();
-    return useTimelineStore.subscribe(draw);
+    const offTimeline = useTimelineStore.subscribe(draw);
+    const offSimulator = useSimulatorStore.subscribe(draw);
+    return () => {
+      offTimeline();
+      offSimulator();
+    };
   }, [staticInput, range]);
 
   // Fit the whole trip, and once its heatmap arrives, the whole region the heatmap covers.

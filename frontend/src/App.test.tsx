@@ -31,4 +31,21 @@ describe('App', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Plan route' }));
     expect(screen.getByText('Choose an origin from the suggestions.')).toBeInTheDocument();
   });
+
+  it('plans a simulated trip, starts it and shows the simulator (US4)', async () => {
+    localStorage.clear();
+    render(<App />);
+    await userEvent.selectOptions(
+      await screen.findByLabelText('Truck position source'),
+      'simulated',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Plan route' }));
+    expect(await screen.findByText('3 route options', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Simulator' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /^Start trip on Route/ }));
+
+    expect(await screen.findByText('Driving', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Park truck' })).toBeInTheDocument();
+  });
 });

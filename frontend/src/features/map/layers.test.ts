@@ -21,14 +21,61 @@ const ids = (input: StaticLayerInput, timeMs: number, isLive: boolean) =>
 describe('buildLayers', () => {
   it('draws routes, checkpoints, places and the real truck when live', () => {
     expect(ids(base, trip.departureMs, true)).toEqual([
+      'routes-offered',
       'routes-other',
       'route-active-casing',
       'route-active-risk',
+      'checkpoints-changed',
       'checkpoints',
       'places',
       'place-labels',
       'truck-real',
     ]);
+  });
+
+  it('labels the simulated truck where the simulator has it (FR-034)', () => {
+    const layers = buildLayers(base, {
+      timeMs: trip.departureMs,
+      isLive: true,
+      truck: { position: [-100, 35], mile: 123.4 },
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const [label] = (layers.find((l) => l.id === 'truck-real')!.props as any).data;
+    expect(label).toEqual({ position: [-100, 35], text: 'Truck · mi 123' });
+  });
+
+  it('rings the checkpoints whose level changed (FR-025j)', () => {
+    const changed = {
+      ...route,
+      checkpoints: route.checkpoints.map((c, i) => ({ ...c, changed: i === 2 })),
+    };
+    const layer = buildLayers(
+      { ...base, activeRoute: changed },
+      { timeMs: trip.departureMs, isLive: true },
+    ).find((l) => l.id === 'checkpoints-changed')!;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const props = layer.props as any;
+    expect(props.data.map((c: { index: number }) => c.index)).toEqual([2]);
+    expect(props.getPosition(props.data[0])).toEqual(changed.checkpoints[2]!.position);
+  });
+
+  it('draws offered alternatives dotted and pickable (FR-032)', () => {
+    let picked = '';
+    const alternative = { ...trip.routes[1]!, id: 'alt-1', generation: 1 };
+    const layer = buildLayers(
+      {
+        ...base,
+        trip: { ...trip, alternatives: [alternative] },
+        onPickRoute: (id) => (picked = id),
+      },
+      { timeMs: trip.departureMs, isLive: true },
+    ).find((l) => l.id === 'routes-offered')!;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const props = layer.props as any;
+    expect(props.data).toEqual([alternative]);
+    expect(props.getPath(alternative)).toBe(alternative.path);
+    props.onClick({ object: alternative });
+    expect(picked).toBe('alt-1');
   });
 
   it('adds the shadow truck when the timeline is away from live', () => {

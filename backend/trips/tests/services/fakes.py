@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
-from trips.domain.errors import ProviderError
+from trips.domain.errors import ProviderError, TripChanged
 from trips.domain.heatmap import HeatmapGrid
 from trips.domain.models import (
     ForecastSeries,
@@ -104,7 +104,11 @@ class InMemoryTrips:
     trips: dict[str, Trip] = field(default_factory=dict)
 
     def save(self, trip: Trip) -> None:
-        self.trips[trip.id] = trip
+        """Same rule as the Django repository: a stale copy is refused (optimistic concurrency)."""
+        stored = self.trips.get(trip.id)
+        if stored is not None and stored.revision != trip.revision:
+            raise TripChanged("stale")
+        self.trips[trip.id] = replace(trip, revision=trip.revision + 1)
 
     def get(self, trip_id: str) -> Trip | None:
         return self.trips.get(trip_id)

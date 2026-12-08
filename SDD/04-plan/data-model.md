@@ -42,7 +42,9 @@ HeatmapGrid               bbox, rows, cols, cell_deg, mask (cells with data), fr
                           risk/wind/rain/snow: bytes (uint8, hours × cells), scales/offsets
 Trip                      id, origin, destination, departure_at, load_lb, clock_mode, status,
                           routes, selected_route_id, recommendation, schedule, pauses, anchor,
-                          weather_updates, alternatives_offered: tuple[RouteOption, ...]
+                          weather_updates, alternatives_offered: tuple[RouteOption, ...],
+                          alternatives_ranking, progress_meters, last_observed_at,
+                          changed_checkpoints: tuple["route_id:index", ...], revision: int
 ```
 
 ### Domain functions (all pure and fully unit-tested)
@@ -99,6 +101,8 @@ All ids are UUIDs and all times are `timestamptz` (UTC). The entities contain no
 | progress_meters | double | last known distance along the selected route |
 | anchor_lat, anchor_lon, anchor_since | double / timestamptz, null | auto-pause anchor |
 | last_observed_at | timestamptz, null | keeps time moving only forward |
+| changed_checkpoints | jsonb | `["route_id:index", ...]` whose risk level changed in the last update (FR-025j) |
+| revision | int | optimistic concurrency: +1 on every save; a save from an older read is refused (`TripChanged`) |
 | created_at, updated_at | timestamptz | |
 
 ### `RouteOptionEntity`  (`trips_route_option`)
@@ -107,6 +111,7 @@ All ids are UUIDs and all times are `timestamptz` (UTC). The entities contain no
 | id | UUID PK | |
 | trip | FK → TripEntity (cascade) | indexed |
 | generation | smallint | 0 = initial plan; n = alternatives offered at the n-th resume |
+| offered | boolean | true while an alternative waits for the driver's choice; false once adopted (or for the planned routes) |
 | label | varchar(40) | for example "Route A · via I-80" |
 | geometry | text | polyline6 |
 | position | smallint | order inside its generation |

@@ -8,8 +8,12 @@ import { MapToolbar } from '@/features/map/MapToolbar';
 import { MapView } from '@/features/map/MapView';
 import { RouteList } from '@/features/route-list/RouteList';
 import { Timeline } from '@/features/timeline/Timeline';
+import { TripControls } from '@/features/trip-control/TripControls';
 import { TripForm } from '@/features/trip-form/TripForm';
+import { useHourlyRefresh } from '@/hooks/useHourlyRefresh';
 import { useLiveClock } from '@/hooks/useLiveClock';
+import { usePositionFeed } from '@/hooks/usePositionFeed';
+import { useTripCommands } from '@/hooks/useTripCommands';
 import { usePlayback } from '@/hooks/usePlayback';
 import { useSavedTripId } from '@/hooks/useSavedTripId';
 import { usePlanTrip, useRiskRules, useTrip } from '@/hooks/useTripQueries';
@@ -24,19 +28,32 @@ export function PlannerPage() {
   const { data: rules, error: rulesError } = useRiskRules();
   const viewedRouteId = useMapUiStore((s) => s.viewedRouteId);
 
+  // The viewed route: one the driver clicked (a route or an offered alternative), else the one
+  // being driven, else the recommended one.
   const activeRoute = useMemo(() => {
     if (!trip) return null;
-    const id = viewedRouteId ?? trip.recommendation.routeId ?? trip.routes[0]?.id;
-    return trip.routes.find((r) => r.id === id) ?? null;
+    const all = [...trip.routes, ...trip.alternatives];
+    const id =
+      viewedRouteId ?? trip.selectedRouteId ?? trip.recommendation.routeId ?? trip.routes[0]?.id;
+    return all.find((r) => r.id === id) ?? trip.routes[0] ?? null;
   }, [trip, viewedRouteId]);
 
   const range = useMemo<TimelineRange | null>(
     () =>
-      trip && activeRoute ? { startMs: trip.departureMs, endMs: activeRoute.arrivalMs } : null,
+      trip && activeRoute
+        ? { startMs: trip.startMs, endMs: Math.max(trip.startMs + 60_000, activeRoute.arrivalMs) }
+        : null,
     [trip, activeRoute],
   );
 
-  useLiveClock();
+  // Driver commands and the background feed keep separate pending states; the feed waits while
+  // either is in flight, so a report never races a resume (the server refuses a stale one anyway).
+  const commands = useTripCommands(trip);
+  const feed = useTripCommands(trip);
+  const busy = feed.pending || commands.pending;
+  const gpsError = usePositionFeed(trip, feed.send, busy);
+  useHourlyRefresh(trip, feed.send, busy);
+  useLiveClock(trip);
   usePlayback(range);
 
   return (
@@ -66,7 +83,18 @@ export function PlannerPage() {
               </Panel>
             )}
             {!plan.isPending && trip && activeRoute && (
-              <RouteList trip={trip} rules={rules} activeRouteId={activeRoute.id} />
+              <>
+                <TripControls
+                  trip={trip}
+                  viewedRoute={activeRoute}
+                  rules={rules}
+                  send={commands.send}
+                  pending={commands.pending}
+                  error={commands.error}
+                  gpsError={gpsError}
+                />
+                <RouteList trip={trip} rules={rules} activeRouteId={activeRoute.id} />
+              </>
             )}
             {!plan.isPending && !trip && (
               <Panel className="flex flex-col gap-2 px-4 py-5">
@@ -87,6 +115,7 @@ export function PlannerPage() {
                 range={range}
                 forecastLimitMs={trip.forecastLimitMs}
                 forecastLimitMile={trip.forecastLimitMile}
+                pauses={trip.pauses}
               />
             )}
             {activeRoute && <CheckpointTable route={activeRoute} rules={rules} />}
