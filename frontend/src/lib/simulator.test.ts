@@ -13,6 +13,15 @@ const DRIVING: Motion = { moving: true, mps: 25, maxMeters: 100_000 };
 const STILL: Motion = { ...DRIVING, moving: false };
 
 describe('simulator clock', () => {
+  it('stops at its limit, so it never runs past the weather forecasts', () => {
+    const limited = { ...STILL, maxSimMs: T0 + 30 * 60_000 };
+    const s = advance(initialSim(T0), 3600, limited);
+    expect(s.simMs).toBe(T0 + 30 * 60_000);
+    expect(s.atLimit).toBe(true);
+    expect(advance(s, 3600, limited)).toBe(s);
+    expect(advance(initialSim(T0), 60, limited).atLimit).toBe(false);
+  });
+
   it('starts at the given time, at the given meters, running at 60x', () => {
     expect(initialSim(T0, 500)).toEqual({
       simMs: T0,

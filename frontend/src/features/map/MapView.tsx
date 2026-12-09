@@ -19,6 +19,7 @@ import { DeckOverlay } from './DeckOverlay';
 import { HeatScaleLegend } from './HeatScaleLegend';
 import { buildLayers, type HeatmapFrames, type StaticLayerInput } from './layers';
 import { MapNote } from './MapNote';
+import { MissingImages } from './MissingImages';
 import { truckOnMap } from './truckOnMap';
 
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
@@ -167,6 +168,7 @@ export function MapView({
         cursor={pointer ? 'pointer' : 'grab'}
         style={{ position: 'absolute', inset: 0 }}
       >
+        <MissingImages />
         <DeckOverlay overlayRef={overlayRef} onPointerOver={setPointer} />
         {popupCheckpoint && (
           <CheckpointPopup

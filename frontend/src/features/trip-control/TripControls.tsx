@@ -20,6 +20,8 @@ interface TripControlsProps {
   gpsError: string | null;
   /** on the road: a card floating over the map's top-left corner (stacked above it on phones) */
   floating?: boolean;
+  /** the form was edited after planning: Start waits for a new plan */
+  outdated?: boolean;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -43,6 +45,7 @@ export function TripControls({
   error,
   gpsError,
   floating = false,
+  outdated = false,
 }: TripControlsProps) {
   const action = primaryAction(trip.status);
   const hint = pauseHint(trip);
@@ -71,7 +74,8 @@ export function TripControls({
           </span>
           {trip.status !== 'planned' && (
             <span className="font-mono text-xs text-muted">
-              mi {formatMiles(trip.progressMiles)} · {trip.clockMode}
+              mi {formatMiles(trip.progressMiles)} ·{' '}
+              {trip.clockMode === 'simulated' ? 'simulated position' : 'GPS'}
             </span>
           )}
         </div>
@@ -80,7 +84,7 @@ export function TripControls({
           <button
             type="button"
             className={`${BUTTON} bg-accent text-bg`}
-            disabled={pending}
+            disabled={pending || outdated}
             onClick={() => send({ command: 'start', routeId: viewedRoute.id })}
           >
             Start trip on Route {viewedRoute.letter}

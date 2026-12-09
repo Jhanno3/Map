@@ -10,7 +10,10 @@ import { rules, trip as planned } from '@/test/fixtures';
 
 const route = planned.routes[0]!;
 
-function setup(trip: TripView, extra: { error?: Error; gpsError?: string } = {}) {
+function setup(
+  trip: TripView,
+  extra: { error?: Error; gpsError?: string; outdated?: boolean } = {},
+) {
   const send = vi.fn<(input: CommandInput) => void>();
   const ui: ReactNode = (
     <TripControls
@@ -21,6 +24,7 @@ function setup(trip: TripView, extra: { error?: Error; gpsError?: string } = {})
       pending={false}
       error={extra.error ?? null}
       gpsError={extra.gpsError ?? null}
+      outdated={extra.outdated ?? false}
     />
   );
   render(ui);
@@ -35,6 +39,13 @@ describe('TripControls (T088)', () => {
       screen.getByRole('button', { name: `Start trip on Route ${route.letter}` }),
     );
     expect(send).toHaveBeenCalledWith({ command: 'start', routeId: route.id });
+  });
+
+  it('waits for a new plan before starting once the form was changed', () => {
+    setup(planned, { outdated: true });
+    expect(
+      screen.getByRole('button', { name: `Start trip on Route ${route.letter}` }),
+    ).toBeDisabled();
   });
 
   it('pauses a driving trip', async () => {

@@ -5,6 +5,7 @@ import type {
   CheckpointDTO,
   ClockMode,
   DecidingCriterion,
+  LocationDTO,
   RecommendationDTO,
   RiskFactor,
   RiskLevelValue,
@@ -101,6 +102,8 @@ export interface TripView {
   destinationLabel: string;
   origin: LngLat;
   destination: LngLat;
+  /** the places as planned, label and coordinates: they refill the form after a reload */
+  places: { origin: LocationDTO; destination: LocationDTO };
   truckPosition: LngLat;
   progressMiles: number;
   departureMs: number;
@@ -235,6 +238,7 @@ export function mapTrip(dto: TripDTO): TripView {
     destinationLabel: shortLabel(dto.destination.label),
     origin: [dto.origin.lon, dto.origin.lat],
     destination: [dto.destination.lon, dto.destination.lat],
+    places: { origin: dto.origin, destination: dto.destination },
     truckPosition: [dto.truck_position.lon, dto.truck_position.lat],
     progressMiles: dto.progress_miles,
     departureMs,

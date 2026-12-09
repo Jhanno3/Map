@@ -217,13 +217,16 @@ function placeLayers(trip: TripView): Layer[] {
       getText: (p) => p.text,
       getColor: TEXT,
       getSize: 12,
-      getPixelOffset: [0, 18],
+      getPixelOffset: [0, 20],
       fontFamily: FONT,
       fontWeight: 600,
-      outlineWidth: 2,
-      outlineColor: BG,
-      fontSettings: { sdf: true },
       characterSet: 'auto',
+      // a dark pill: it covers the basemap's own name for the city instead of mixing with it
+      background: true,
+      getBackgroundColor: rgb('#0E1217', 235),
+      getBorderColor: rgb('#3A4654'),
+      getBorderWidth: 1,
+      backgroundPadding: [6, 2, 6, 2],
     }),
   ];
 }

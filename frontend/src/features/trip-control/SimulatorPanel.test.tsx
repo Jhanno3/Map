@@ -56,11 +56,8 @@ describe('SimulatorPanel (T088)', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Park truck' }));
     expect(sim().parked).toBe(true);
-    expect(screen.getByRole('button', { name: 'Parked · drive on' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Parked · drive on' }));
+    expect(screen.getByText('Truck parked at mile 0')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Drive on' }));
     expect(sim().parked).toBe(false);
 
     fireEvent.change(screen.getByLabelText('Move the simulated truck'), {
@@ -68,7 +65,7 @@ describe('SimulatorPanel (T088)', () => {
     });
     expect(sim().meters).toBeCloseTo(50 * METERS_PER_MILE, 0);
     expect(sim().parked).toBe(true);
-    expect(screen.getByText('Truck at mile 50')).toBeInTheDocument();
+    expect(screen.getByText('Truck parked at mile 50')).toBeInTheDocument();
   });
 
   it('has no park or drag before the trip starts', () => {

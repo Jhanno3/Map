@@ -9,7 +9,7 @@ export function Stat({
 }) {
   return (
     <span className="flex flex-col gap-0.5">
-      <span className="text-[11px] text-muted">{label}</span>
+      <span className="text-xs text-muted">{label}</span>
       <b className="font-mono font-medium" style={color ? { color } : undefined}>
         {value}
       </b>

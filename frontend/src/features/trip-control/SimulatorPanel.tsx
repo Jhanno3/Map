@@ -83,19 +83,19 @@ export function SimulatorPanel({
             {onRoad && (
               <button
                 type="button"
-                aria-pressed={sim.parked}
                 className={`h-9 cursor-pointer rounded-lg border px-3 text-[13px] ${
                   sim.parked ? 'border-accent bg-accent text-bg' : 'border-line-3'
                 }`}
                 onClick={() => setParked(!sim.parked)}
               >
-                {sim.parked ? 'Parked · drive on' : 'Park truck'}
+                {sim.parked ? 'Drive on' : 'Park truck'}
               </button>
             )}
           </div>
           {onRoad && (
             <label className="flex flex-col gap-1 text-xs text-muted">
-              Truck at mile {Math.round(sim.meters / METERS_PER_MILE)}
+              {sim.parked ? 'Truck parked at mile' : 'Truck at mile'}{' '}
+              {Math.round(sim.meters / METERS_PER_MILE)}
               <input
                 type="range"
                 aria-label="Move the simulated truck"
@@ -107,6 +107,11 @@ export function SimulatorPanel({
                 className="accent-[#4FB3D9]"
               />
             </label>
+          )}
+          {sim.atLimit && (
+            <p className="text-xs text-[#F3C969]">
+              The clock stops here: weather forecasts only reach about two weeks ahead.
+            </p>
           )}
           <p className="text-xs text-muted">
             {onRoad

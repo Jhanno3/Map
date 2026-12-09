@@ -36,7 +36,7 @@ export function HeatScaleLegend({
     <div
       role="img"
       aria-label={label}
-      className="pointer-events-none absolute top-3 right-3 w-56 rounded-lg bg-bg/85 px-2.5 pt-2 pb-1.5 text-[11px] text-soft"
+      className="pointer-events-none absolute top-3 right-3 w-56 rounded-lg bg-bg/85 px-2.5 pt-2 pb-1.5 text-xs text-soft"
     >
       <div className="mb-1.5 flex justify-between">
         <span>

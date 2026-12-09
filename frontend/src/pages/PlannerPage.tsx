@@ -28,6 +28,9 @@ export function PlannerPage() {
   const { data: rules, error: rulesError } = useRiskRules();
   const viewedRouteId = useMapUiStore((s) => s.viewedRouteId);
   const [routesOpen, setRoutesOpen] = useState(false);
+  // The form no longer matches the planned trip: its routes are out of date until planned again.
+  const [formEdited, setFormEdited] = useState(false);
+  const outdated = formEdited && trip?.status === 'planned';
 
   // The viewed route: one the driver clicked (a route or an offered alternative), else the one
   // being driven, else the recommended one.
@@ -71,6 +74,7 @@ export function PlannerPage() {
         error={commands.error}
         gpsError={gpsError}
         floating={driving}
+        outdated={outdated}
       />
     ) : null;
 
@@ -82,6 +86,7 @@ export function PlannerPage() {
           panel.open ? 'md:w-[380px]' : 'md:w-12'
         }`}
       >
+        {/* One h1 on the page: the visible one while open, a hidden one while folded. */}
         {!panel.open && <h1 className="sr-only">Route planner</h1>}
         {!panel.open && (
           <button
@@ -89,6 +94,7 @@ export function PlannerPage() {
             aria-expanded={false}
             aria-controls="planner-panel"
             onClick={panel.toggle}
+            title="Open route planner"
             className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 border-b border-line bg-panel text-[13px] text-text md:h-full md:flex-col md:border-b-0 md:bg-transparent md:hover:bg-panel"
           >
             <span aria-hidden="true">›</span>
@@ -103,10 +109,10 @@ export function PlannerPage() {
         >
           <header className="flex items-start justify-between gap-3">
             <div className="flex flex-col gap-1">
-              <span className="font-mono text-[11px] tracking-[.12em] text-muted uppercase">
+              <span className="font-mono text-xs tracking-[.12em] text-muted uppercase">
                 Weather-aware truck routing
               </span>
-              <h1 className="text-[22px] font-semibold">Route planner</h1>
+              {panel.open && <h1 className="text-[22px] font-semibold">Route planner</h1>}
             </div>
             {driving && (
               <button
@@ -122,7 +128,13 @@ export function PlannerPage() {
             )}
           </header>
 
-          <TripForm onSubmit={(req) => plan.mutate(req)} submitting={plan.isPending} />
+          <TripForm
+            key={trip?.id ?? 'new'}
+            trip={trip}
+            onEdited={setFormEdited}
+            onSubmit={(req) => plan.mutate(req)}
+            submitting={plan.isPending}
+          />
           {plan.error && <ErrorBanner message={plan.error.message} />}
           {rulesError && <ErrorBanner message="Could not load the risk rules." />}
 
@@ -133,6 +145,15 @@ export function PlannerPage() {
           )}
           {!plan.isPending && trip && activeRoute && rules && (
             <section aria-label="Route options" className="flex flex-col gap-3">
+              {outdated && (
+                <p
+                  role="status"
+                  className="rounded-lg border border-[#C9A13B] bg-[#241E10] px-3 py-2 text-[13px] text-[#F3C969]"
+                >
+                  You changed the trip details. These routes are for the trip as planned before:
+                  press <b>Plan route</b> to update them.
+                </p>
+              )}
               {!driving && controls}
               {/* On phones the route cards fold away so the map follows the controls (T092). */}
               <button
@@ -146,7 +167,9 @@ export function PlannerPage() {
               </button>
               <div
                 id="route-list"
-                className={`${routesOpen ? 'flex' : 'hidden'} flex-col gap-3 md:flex`}
+                className={`${routesOpen ? 'flex' : 'hidden'} flex-col gap-3 md:flex ${
+                  outdated ? 'opacity-50' : ''
+                }`}
               >
                 <RouteList trip={trip} rules={rules} activeRouteId={activeRoute.id} />
               </div>

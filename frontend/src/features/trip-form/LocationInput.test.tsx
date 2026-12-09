@@ -42,4 +42,19 @@ describe('LocationInput', () => {
     expect(onChange).toHaveBeenCalledWith(null);
     expect(screen.getByText('Choose an origin')).toBeInTheDocument();
   });
+
+  it('hides the old suggestions at once when the text is cleared or changed', async () => {
+    render(<LocationInput label="Origin" value={null} onChange={vi.fn()} />, { wrapper });
+    const input = screen.getByRole('combobox', { name: 'Origin' });
+    await userEvent.type(input, 'chic');
+    await screen.findByRole('button', { name: /Chicago, Illinois/ }, { timeout: 2000 });
+
+    await userEvent.clear(input);
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+
+    // A new text: nothing until its own results arrive (the old list never lingers).
+    await userEvent.type(input, 'den');
+    expect(screen.queryByRole('button', { name: /Chicago, Illinois/ })).not.toBeInTheDocument();
+  });
 });

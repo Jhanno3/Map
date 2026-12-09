@@ -14,14 +14,14 @@ interface RouteCardProps {
 function RankBadge({ route }: { route: RouteView }) {
   if (route.isRecommended) {
     return (
-      <span className="rounded-full bg-accent px-2 py-1 text-[11px] font-semibold tracking-wide text-bg">
+      <span className="rounded-full bg-accent px-2 py-1 text-xs font-semibold tracking-wide text-bg">
         RECOMMENDED
       </span>
     );
   }
   if (!route.eligible) {
     return (
-      <span className="rounded-full border border-[#A46BE8] px-2 py-0.5 text-[11px] font-semibold tracking-wide text-[#C9A3F5]">
+      <span className="rounded-full border border-[#A46BE8] px-2 py-0.5 text-xs font-semibold tracking-wide text-[#C9A3F5]">
         NO TRAVEL
       </span>
     );
