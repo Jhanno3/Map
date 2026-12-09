@@ -1,6 +1,11 @@
 import { renderHook } from '@testing-library/react';
 
-import { REFRESH_EVERY_MS, refreshDue, useHourlyRefresh } from '@/hooks/useHourlyRefresh';
+import {
+  REFRESH_EVERY_MS,
+  RETRY_AFTER_MS,
+  refreshDue,
+  useHourlyRefresh,
+} from '@/hooks/useHourlyRefresh';
 import type { CommandInput } from '@/hooks/useTripCommands';
 import { trip } from '@/test/fixtures';
 
@@ -54,5 +59,22 @@ describe('useHourlyRefresh (T087)', () => {
     renderHook(() => useHourlyRefresh(null, send, false));
     vi.advanceTimersByTime(60_000);
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('retries a failed update after a minute, not in a burst', () => {
+    vi.setSystemTime(issued + 2 * REFRESH_EVERY_MS);
+    const send = vi.fn<(input: CommandInput) => void>();
+    const { rerender } = renderHook(
+      ({ pending }) => useHourlyRefresh(driving, send, pending, 1000),
+      { initialProps: { pending: false } },
+    );
+    expect(send).toHaveBeenCalledTimes(1);
+    // The call fails: in flight, then settled with the trip unchanged.
+    rerender({ pending: true });
+    rerender({ pending: false });
+    vi.advanceTimersByTime(RETRY_AFTER_MS - 1000);
+    expect(send).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1000);
+    expect(send).toHaveBeenCalledTimes(2);
   });
 });
