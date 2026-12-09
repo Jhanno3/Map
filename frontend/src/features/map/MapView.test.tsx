@@ -30,6 +30,7 @@ vi.mock('react-map-gl/maplibre', async () => {
     },
     Popup: ({ children }: { children: ReactNode }) => <div role="dialog">{children}</div>,
     useControl: () => ({ setProps }),
+    useMap: () => ({ current: undefined }),
   };
 });
 vi.mock('@deck.gl/mapbox', () => ({ MapboxOverlay: vi.fn() }));

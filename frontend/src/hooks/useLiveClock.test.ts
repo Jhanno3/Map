@@ -3,6 +3,7 @@ import { renderHook } from '@testing-library/react';
 import { simMotion, useLiveClock } from '@/hooks/useLiveClock';
 import { drivenRoute } from '@/hooks/useTripCommands';
 import { METERS_PER_MILE } from '@/lib/geo';
+import { SIM_AHEAD_LIMIT_MS } from '@/lib/simulator';
 import type { TripView } from '@/mappers/tripMapper';
 import { useSimulatorStore } from '@/state/simulatorStore';
 import { useTimelineStore } from '@/state/timelineStore';
@@ -34,6 +35,7 @@ describe('simMotion', () => {
       moving: true,
       mps: total / route.travelSeconds,
       maxMeters: total,
+      maxSimMs: expect.any(Number) as number,
     });
     expect(simMotion(simulated, true).moving).toBe(false);
   });
@@ -49,11 +51,19 @@ describe('simMotion', () => {
     );
   });
 
+  it('lets the clock run at most two weeks past the real time (weather forecasts end there)', () => {
+    const before = Date.now();
+    const limit = simMotion(simulated, false).maxSimMs!;
+    expect(limit - before).toBeGreaterThanOrEqual(SIM_AHEAD_LIMIT_MS);
+    expect(limit - Date.now()).toBeLessThanOrEqual(SIM_AHEAD_LIMIT_MS);
+  });
+
   it('does not move without a route', () => {
     expect(simMotion({ ...simulated, routes: [] }, false)).toEqual({
       moving: true,
       mps: 0,
       maxMeters: 0,
+      maxSimMs: expect.any(Number) as number,
     });
   });
 });

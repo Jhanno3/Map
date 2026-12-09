@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 import { METERS_PER_MILE } from '@/lib/geo';
-import { type Motion, truckMoves } from '@/lib/simulator';
+import { type Motion, SIM_AHEAD_LIMIT_MS, truckMoves } from '@/lib/simulator';
 import type { TripView } from '@/mappers/tripMapper';
 import { useSimulatorStore } from '@/state/simulatorStore';
 import { useTimelineStore } from '@/state/timelineStore';
@@ -19,6 +19,7 @@ export function simMotion(trip: TripView, parked: boolean): Motion {
     moving: truckMoves(trip.status, trip.pauses.at(-1)?.trigger ?? null, parked),
     mps: seconds > 0 ? total / seconds : 0,
     maxMeters: total,
+    maxSimMs: Date.now() + SIM_AHEAD_LIMIT_MS,
   };
 }
 

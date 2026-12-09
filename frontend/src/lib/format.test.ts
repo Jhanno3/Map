@@ -1,4 +1,5 @@
 import {
+  formatClock,
   formatDuration,
   formatMiles,
   formatOffset,
@@ -23,6 +24,11 @@ describe('format', () => {
     expect(formatMiles(1240.6)).toBe('1,241');
     expect(formatPounds(42000)).toBe('42,000 lb');
     expect(hoursBetween(0, 7_200_000)).toBe(2);
+  });
+
+  it('shows the day of the month with the time', () => {
+    expect(formatClock(new Date(2026, 11, 9, 13, 52))).toBe('Wed Dec 9, 13:52');
+    expect(formatClock(new Date(2026, 11, 10, 0, 5))).toBe('Thu Dec 10, 00:05');
   });
 
   it('builds a datetime-local value in local time', () => {

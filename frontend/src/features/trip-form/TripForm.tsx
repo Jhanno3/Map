@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 import { USE_MOCK_API } from '@/api/client';
 import type { ClockMode, LocationDTO, PlanTripRequest } from '@/api/types';
 import { toDateTimeLocal } from '@/lib/format';
+import type { TripView } from '@/mappers/tripMapper';
 
 import { LocationInput } from './LocationInput';
 import {
@@ -26,23 +27,63 @@ function defaultDeparture(): string {
   return toDateTimeLocal(d);
 }
 
+interface FormState extends TripFormValues {
+  clockMode: ClockMode;
+}
+
+/** The saved trip's own values, so the form and the routes below it always agree. */
+function fromTrip(trip: TripView | null): FormState {
+  if (!trip) {
+    return {
+      origin: DALLAS,
+      destination: DENVER,
+      departure: defaultDeparture(),
+      loadLb: 42_000,
+      clockMode: 'live',
+    };
+  }
+  return {
+    origin: trip.places.origin,
+    destination: trip.places.destination,
+    departure: toDateTimeLocal(new Date(trip.departureMs)),
+    loadLb: trip.loadLb,
+    clockMode: trip.clockMode,
+  };
+}
+
+const sameForm = (a: FormState, b: FormState) =>
+  a.origin?.label === b.origin?.label &&
+  a.destination?.label === b.destination?.label &&
+  a.departure === b.departure &&
+  a.loadLb === b.loadLb &&
+  a.clockMode === b.clockMode;
+
 interface TripFormProps {
   onSubmit: (request: PlanTripRequest) => void;
   submitting: boolean;
+  /** the trip on screen: the form starts from its values (remount it with `key` per trip) */
+  trip?: TripView | null;
+  /** tells the page when the form no longer matches that trip */
+  onEdited?: (edited: boolean) => void;
 }
 
-export function TripForm({ onSubmit, submitting }: TripFormProps) {
-  const [values, setValues] = useState<TripFormValues>(() => ({
-    origin: DALLAS,
-    destination: DENVER,
-    departure: defaultDeparture(),
-    loadLb: 42_000,
-  }));
+export function TripForm({ onSubmit, submitting, trip = null, onEdited }: TripFormProps) {
+  const [initial] = useState(() => fromTrip(trip));
+  const [values, setValues] = useState<FormState>(initial);
   const [errors, setErrors] = useState<TripFormErrors>({});
   // Live = device GPS and the real clock; simulated = drive the truck by hand (FR-034).
-  const [clockMode, setClockMode] = useState<ClockMode>('live');
-  const set = <K extends keyof TripFormValues>(key: K, value: TripFormValues[K]) =>
+  const clockMode = values.clockMode;
+  const setClockMode = (mode: ClockMode) => setValues((v) => ({ ...v, clockMode: mode }));
+  const ids = useId();
+  const errorId = (key: keyof TripFormValues) => `${ids}-${key}-error`;
+  // Fixing a field clears its message right away; the rest wait for the next submit.
+  const set = <K extends keyof TripFormValues>(key: K, value: TripFormValues[K]) => {
     setValues((v) => ({ ...v, [key]: value }));
+    setErrors(({ [key]: _fixed, ...rest }) => rest);
+  };
+
+  const edited = trip !== null && !sameForm(values, initial);
+  useEffect(() => onEdited?.(edited), [edited, onEdited]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,12 +106,14 @@ export function TripForm({ onSubmit, submitting }: TripFormProps) {
         value={values.origin}
         onChange={(v) => set('origin', v)}
         error={errors.origin}
+        errorId={errorId('origin')}
       />
       <LocationInput
         label="Destination"
         value={values.destination}
         onChange={(v) => set('destination', v)}
         error={errors.destination}
+        errorId={errorId('destination')}
       />
       <label className="flex w-full flex-col gap-1.5 text-xs text-soft">
         Departure
@@ -78,10 +121,15 @@ export function TripForm({ onSubmit, submitting }: TripFormProps) {
           type="datetime-local"
           value={values.departure}
           aria-invalid={Boolean(errors.departure)}
+          aria-describedby={errors.departure ? errorId('departure') : undefined}
           onChange={(e) => set('departure', e.target.value)}
           className="h-10 w-full rounded-lg border border-line-2 bg-input px-3 text-sm text-text [color-scheme:dark] aria-invalid:border-[#D93A3A]"
         />
-        {errors.departure && <span className="text-[11px] text-[#F08A8A]">{errors.departure}</span>}
+        {errors.departure && (
+          <span id={errorId('departure')} className="text-xs text-[#F08A8A]">
+            {errors.departure}
+          </span>
+        )}
       </label>
       <div className="grid grid-cols-2 gap-3">
         <label className="flex min-w-0 flex-col gap-1.5 text-xs text-soft">
@@ -96,6 +144,7 @@ export function TripForm({ onSubmit, submitting }: TripFormProps) {
               value={Number.isNaN(values.loadLb) ? '' : values.loadLb}
               aria-label="Load weight in pounds"
               aria-invalid={Boolean(errors.loadLb)}
+              aria-describedby={errors.loadLb ? errorId('loadLb') : undefined}
               onChange={(e) => set('loadLb', e.target.valueAsNumber)}
               className="h-10 w-full rounded-lg border border-line-2 bg-input pr-9 pl-3 font-mono text-sm text-text [appearance:textfield] aria-invalid:border-[#D93A3A] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             />
@@ -106,7 +155,11 @@ export function TripForm({ onSubmit, submitting }: TripFormProps) {
               lb
             </span>
           </span>
-          {errors.loadLb && <span className="text-[11px] text-[#F08A8A]">{errors.loadLb}</span>}
+          {errors.loadLb && (
+            <span id={errorId('loadLb')} className="text-xs text-[#F08A8A]">
+              {errors.loadLb}
+            </span>
+          )}
         </label>
         <label className="flex min-w-0 flex-col gap-1.5 text-xs text-soft">
           Position

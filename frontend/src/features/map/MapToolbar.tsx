@@ -2,7 +2,6 @@ import type { HeatVariable, RiskRulesDTO } from '@/api/types';
 import { Segmented } from '@/components/Segmented';
 import { useMapUiStore } from '@/state/mapUiStore';
 
-const INTERVALS = [10, 25, 50].map((v) => ({ value: v, label: `${v} mi` }));
 const VARIABLES: { value: HeatVariable; label: string }[] = [
   { value: 'risk', label: 'Risk' },
   { value: 'wind', label: 'Wind' },
@@ -23,16 +22,17 @@ export function MapToolbar({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* The interval is chosen from the trip length (FR-006): a fact to read, not a control. */}
       {intervalMiles !== null && (
-        <Segmented
-          label="Sample every"
-          options={INTERVALS}
-          value={intervalMiles}
-          readOnly
-          hint="Chosen automatically from the trip length (FR-006)"
-        />
+        <p className="flex h-11 items-center rounded-[10px] border border-line-2 bg-input px-3 text-xs text-muted">
+          Checkpoint every&nbsp;
+          <b className="font-mono font-medium text-text">{intervalMiles} mi</b>
+          &nbsp;· set by trip length
+        </p>
       )}
       <div className="flex flex-wrap items-center gap-3 text-xs text-soft">
+        {/* The route's dots and line always show risk, whatever the heatmap shows. */}
+        <span className="text-muted">Route risk</span>
         {rules.levels.map((l) => (
           <span key={l.level} className="inline-flex items-center gap-1.5">
             <i

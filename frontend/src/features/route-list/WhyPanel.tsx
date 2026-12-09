@@ -1,6 +1,8 @@
 import type { DecidingCriterion } from '@/api/types';
 import { Panel } from '@/components/Panel';
-import type { RecommendationView } from '@/mappers/tripMapper';
+import type { RecommendationView, RouteView } from '@/mappers/tripMapper';
+
+import { fasterButRiskier } from './tradeoffs';
 
 const CRITERIA: { key: DecidingCriterion; label: string }[] = [
   { key: 'severe_miles', label: 'Fewest Severe miles' },
@@ -9,7 +11,14 @@ const CRITERIA: { key: DecidingCriterion; label: string }[] = [
   { key: 'travel_time', label: 'Shortest travel time' },
 ];
 
-export function WhyPanel({ recommendation }: { recommendation: RecommendationView }) {
+export function WhyPanel({
+  recommendation,
+  routes = [],
+}: {
+  recommendation: RecommendationView;
+  /** every route, to say why a faster one still lost */
+  routes?: RouteView[];
+}) {
   if (recommendation.blocked) {
     return (
       <div
@@ -27,6 +36,11 @@ export function WhyPanel({ recommendation }: { recommendation: RecommendationVie
     <Panel className="flex flex-col gap-2 px-4 py-3.5">
       <h3 className="text-[13px] font-semibold">Why route {recommendation.letter}</h3>
       <p className="leading-normal text-[#B7C2CE]">{recommendation.explanation}</p>
+      {fasterButRiskier(routes, recommendation.routeId).map((line) => (
+        <p key={line} className="leading-normal text-[#B7C2CE]">
+          {line}
+        </p>
+      ))}
       <ol className="mt-1 list-decimal pl-[18px] text-xs leading-[1.7] text-muted">
         {CRITERIA.map((c) => (
           <li

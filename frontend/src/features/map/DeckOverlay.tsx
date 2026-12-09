@@ -8,7 +8,10 @@ interface DeckOverlayProps {
   onPointerOver?: (overPickable: boolean) => void;
 }
 
-/** Mounts deck.gl over MapLibre (overlaid canvas, camera-synced) and hands the overlay to the parent. */
+/**
+ * Mounts deck.gl over MapLibre (overlaid canvas, camera-synced) and hands the overlay to the parent.
+ * Not interleaved: @deck.gl/mapbox 9.4 reads `map.transform`, which MapLibre 6 no longer exposes.
+ */
 export function DeckOverlay({ overlayRef, onPointerOver }: DeckOverlayProps) {
   const overlay = useControl<MapboxOverlay>(() => new MapboxOverlay({ interleaved: false }));
   useEffect(() => {

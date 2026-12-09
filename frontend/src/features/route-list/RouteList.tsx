@@ -3,6 +3,7 @@ import type { TripView } from '@/mappers/tripMapper';
 import { useMapUiStore } from '@/state/mapUiStore';
 
 import { RouteCard } from './RouteCard';
+import { byRank } from './tradeoffs';
 import { WhyPanel } from './WhyPanel';
 
 interface RouteListProps {
@@ -25,7 +26,7 @@ export function RouteList({ trip, rules, activeRouteId }: RouteListProps) {
         <span className="text-muted">ranked by rules</span>
       </div>
       {notice && <p className="text-xs text-muted">{notice}</p>}
-      {trip.routes.map((r) => (
+      {byRank(trip.routes).map((r) => (
         <RouteCard
           key={r.id}
           route={r}
@@ -34,7 +35,7 @@ export function RouteList({ trip, rules, activeRouteId }: RouteListProps) {
           onSelect={() => viewRoute(r.id)}
         />
       ))}
-      <WhyPanel recommendation={trip.recommendation} />
+      <WhyPanel recommendation={trip.recommendation} routes={trip.routes} />
     </>
   );
 }

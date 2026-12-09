@@ -9,6 +9,12 @@ import type { TripStatus } from '@/api/types';
 export const SIM_RATES = [1, 60, 300] as const;
 export type SimRate = (typeof SIM_RATES)[number];
 
+/**
+ * How far past the real clock the trip clock may run: weather forecasts (Open-Meteo) reach about
+ * 16 days ahead, and a later trip time could not get any weather at all.
+ */
+export const SIM_AHEAD_LIMIT_MS = 14 * 24 * 3_600_000;
+
 export interface SimState {
   /** the trip clock */
   simMs: number;
@@ -19,6 +25,8 @@ export interface SimState {
   frozen: boolean;
   /** true = the truck stays where it is even while the trip is driving (to show auto-pause) */
   parked: boolean;
+  /** the clock reached its limit (see SIM_AHEAD_LIMIT_MS) on the last move */
+  atLimit?: boolean;
 }
 
 export interface Motion {
@@ -28,6 +36,8 @@ export interface Motion {
   mps: number;
   /** the route's end: the truck stops there */
   maxMeters: number;
+  /** the latest trip time the clock may reach (see SIM_AHEAD_LIMIT_MS); no limit when absent */
+  maxSimMs?: number;
 }
 
 export function initialSim(simMs: number, meters = 0): SimState {
@@ -45,13 +55,20 @@ export function truckMoves(
   return status === 'paused' && lastPauseTrigger === 'auto';
 }
 
-/** `simSeconds` of trip time pass: the clock moves, and the truck too if it is moving. */
-export function advance(state: SimState, simSeconds: number, motion: Motion): SimState {
-  if (simSeconds <= 0) return state;
+/** `requested` seconds of trip time pass (fewer at the clock's limit): the clock moves, and the truck too if it is moving. */
+export function advance(state: SimState, requested: number, motion: Motion): SimState {
+  const room = ((motion.maxSimMs ?? Infinity) - state.simMs) / 1000;
+  const simSeconds = Math.min(requested, room);
+  if (simSeconds <= 0) return requested > 0 && !state.atLimit ? { ...state, atLimit: true } : state;
   const meters = motion.moving
     ? Math.min(motion.maxMeters, state.meters + simSeconds * motion.mps)
     : state.meters;
-  return { ...state, simMs: state.simMs + simSeconds * 1000, meters };
+  return {
+    ...state,
+    simMs: state.simMs + simSeconds * 1000,
+    meters,
+    atLimit: simSeconds < requested,
+  };
 }
 
 /** A real-time tick: `realMs` of wall clock become `realMs × rate` of trip time. */

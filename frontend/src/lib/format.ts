@@ -7,14 +7,11 @@ export function formatDuration(seconds: number): string {
   return `${h}h ${String(m).padStart(2, '0')}m`;
 }
 
-/** "Tue 14:05" in the browser's time zone. */
+/** "Wed Dec 9, 14:05" in the browser's time zone: the date too, since trips and pauses span days. */
 export function formatClock(date: Date): string {
-  return date.toLocaleString('en-US', {
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
+  const part = (options: Intl.DateTimeFormatOptions) => date.toLocaleString('en-US', options);
+  const time = part({ hour: '2-digit', minute: '2-digit', hour12: false });
+  return `${part({ weekday: 'short' })} ${part({ month: 'short' })} ${part({ day: 'numeric' })}, ${time}`;
 }
 
 /** "+3h 20m" from a start time. */

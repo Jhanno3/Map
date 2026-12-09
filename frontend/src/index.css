@@ -64,7 +64,12 @@
   display: none;
 }
 .maplibregl-ctrl-attrib {
-  @apply bg-bg/70! text-[10px] text-muted;
+  @apply bg-bg/70! text-xs text-muted;
+}
+/* MapLibre colours the credit text black by default: unreadable on the dark map. */
+.maplibregl-ctrl.maplibregl-ctrl-attrib,
+.maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-inner {
+  color: var(--color-soft);
 }
 .maplibregl-ctrl-attrib a {
   @apply text-soft;
